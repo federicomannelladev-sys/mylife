@@ -1,0 +1,95 @@
+import Dexie, { type Table } from 'dexie';
+import type {
+  DailyRecord,
+  Exercise,
+  FitnessEntry,
+  Goal,
+  Habit,
+  LearningItem,
+  Project,
+  SchoolRecord,
+  SettingRecord,
+  Workout,
+  WorkoutExercise,
+  WorkoutSet,
+} from './types';
+import type {
+  DayTask,
+  DiaryEntry,
+  Exam,
+  Grade,
+  Plan,
+  Subject,
+  Target,
+  TrainingSession,
+} from './nuovi-tipi';
+
+export const DB_NAME = 'mylife';
+
+/** Database locale MYLIFE.
+ * Lo schema è versionato: ogni modifica futura aggiunge `this.version(n).stores({...})`.
+ * Version 3: esercizi/workout (legacy).
+ * Version 4: tabelle della release 2027 (scuola, fitness, obiettivi, progetti, diario, task).
+ * Le tabelle legacy restano intatte per non perdere dati già salvati.
+ */
+export class MyLifeDatabase extends Dexie {
+  settings!: Table<SettingRecord, string>;
+  habits!: Table<Habit, string>;
+  dailyRecords!: Table<DailyRecord, string>;
+  goals!: Table<Goal, string>;
+  projects!: Table<Project, string>;
+  school!: Table<SchoolRecord, string>;
+  fitness!: Table<FitnessEntry, string>;
+  exercises!: Table<Exercise, string>;
+  workouts!: Table<Workout, string>;
+  workoutExercises!: Table<WorkoutExercise, string>;
+  workoutSets!: Table<WorkoutSet, string>;
+  learning!: Table<LearningItem, string>;
+
+  // Release 2027
+  subjects!: Table<Subject, string>;
+  grades!: Table<Grade, string>;
+  exams!: Table<Exam, string>;
+  sessions!: Table<TrainingSession, string>;
+  targets!: Table<Target, string>;
+  plans!: Table<Plan, string>;
+  diary!: Table<DiaryEntry, string>;
+  tasks!: Table<DayTask, string>;
+
+  constructor(name: string = DB_NAME) {
+    super(name);
+    this.version(3).stores({
+      settings: 'key, updatedAt',
+      habits: 'id, area, createdAt, archivedAt',
+      dailyRecords: 'id, date, kind, habitId, goalId, projectId, [date+kind]',
+      goals: 'id, status, horizon, area, targetDate, createdAt, subGoals',
+      projects: 'id, status, goalId, dueDate, createdAt, tasks, timeEntries',
+      school: 'id, kind, status, subject, dueAt',
+      fitness: 'id, date, kind, [date+kind]',
+      exercises: 'id, name, muscleGroup, equipment, createdAt',
+      workoutExercises: 'id, exerciseId, order, [date+exerciseId]',
+      workouts: 'id, date, title, durationMin, rpe, difficulty, notes, createdAt, updatedAt, completedAt',
+      workoutSets: 'id, workoutExerciseId, reps, weight, weightUnit',
+      learning: 'id, kind, status, updatedAt',
+    });
+    this.version(4).stores({
+      subjects: 'id, name, createdAt',
+      grades: 'id, subjectId, type, date, createdAt',
+      exams: 'id, subjectId, dueDate, createdAt',
+      sessions: 'id, date, kind, createdAt',
+      targets: 'id, createdAt',
+      plans: 'id, goalId, dueDate, createdAt',
+      diary: 'id, date',
+      tasks: 'id, date, done, createdAt',
+    });
+  }
+}
+
+/** Istanza unica usata dall'app. */
+export const db = new MyLifeDatabase();
+
+/** Apre il database (crea lo schema se non esiste). */
+export async function initializeDatabase(): Promise<void> {
+  if (db.isOpen()) return;
+  await db.open();
+}
