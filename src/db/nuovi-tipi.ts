@@ -10,12 +10,28 @@ export interface Subject {
 
 export type GradeType = 'scritto' | 'orale' | 'verifica';
 
+/** Periodo scolastico: primo trimestre (set-dic) o secondo pentamestre (gen-in poi). */
+export type SchoolPeriod = 'trimestre' | 'pentamestre';
+
+export const SCHOOL_PERIODS: readonly SchoolPeriod[] = ['trimestre', 'pentamestre'];
+
+export const SCHOOL_PERIOD_LABELS: Record<SchoolPeriod, string> = {
+  trimestre: 'Primo trimestre',
+  pentamestre: 'Secondo pentamestre',
+};
+
+export const SCHOOL_PERIOD_SHORT_LABELS: Record<SchoolPeriod, string> = {
+  trimestre: '1° trimestre',
+  pentamestre: '2° pentamestre',
+};
+
 /** Voto in decimi. Nessun peso: ogni voto vale uguale. */
 export interface Grade {
   id: string;
   subjectId: string;
   value: number;
   type: GradeType;
+  period: SchoolPeriod;
   date: ISODate;
   createdAt: Timestamp;
 }
@@ -25,6 +41,7 @@ export interface Exam {
   id: string;
   subjectId: string;
   title: string;
+  period: SchoolPeriod;
   dueDate: ISODate;
   createdAt: Timestamp;
 }

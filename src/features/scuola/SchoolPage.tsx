@@ -2,8 +2,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { CalendarClock, Plus, Trash2 } from 'lucide-react';
 import { db } from '../../db';
-import type { Exam, Grade, GradeType, Subject } from '../../db/nuovi-tipi';
-import { ACCENT_COLORS } from '../../db/nuovi-tipi';
+import type { Exam, Grade, GradeType, SchoolPeriod, Subject } from '../../db/nuovi-tipi';
+import {
+  ACCENT_COLORS,
+  SCHOOL_PERIODS,
+  SCHOOL_PERIOD_LABELS,
+  SCHOOL_PERIOD_SHORT_LABELS,
+} from '../../db/nuovi-tipi';
 import { createId } from '../../lib/id';
 import { toISODate } from '../../lib/date';
 import {
@@ -13,6 +18,10 @@ import {
   subjectAverages,
   upcomingExams,
   colorForIndex,
+  periodForDate,
+  periodOfGrade,
+  periodOfExam,
+  periodAverages,
 } from '../../lib/stats';
 import { AnimatedNumber, ProgressRing } from '../../components/ui/ProgressRing';
 import { cn } from '../../lib/cn';
@@ -98,6 +107,7 @@ function TrendChart({ points }: { points: { date: string; value: number }[] }) {
 
 export function SchoolPage() {
   const today = useMemo(() => new Date(), []);
+  const todayIso = toISODate(today);
   const subjects = useLiveQuery(() => db.subjects.toArray(), []) ?? [];
   const grades = useLiveQuery(() => db.grades.toArray(), []) ?? [];
   const exams = useLiveQuery(() => db.exams.toArray(), []) ?? [];
@@ -106,19 +116,35 @@ export function SchoolPage() {
   const [gradeSubject, setGradeSubject] = useState('');
   const [gradeValue, setGradeValue] = useState('');
   const [gradeType, setGradeType] = useState<GradeType>('scritto');
-  const [gradeDate, setGradeDate] = useState(toISODate(new Date()));
+  const [gradeDate, setGradeDate] = useState(todayIso);
+  const [gradePeriod, setGradePeriod] = useState<SchoolPeriod>(() => periodForDate(todayIso));
   const [examSubject, setExamSubject] = useState('');
   const [examTitle, setExamTitle] = useState('');
-  const [examDate, setExamDate] = useState(toISODate(new Date()));
+  const [examDate, setExamDate] = useState(todayIso);
+  const [examPeriod, setExamPeriod] = useState<SchoolPeriod>(() => periodForDate(todayIso));
+  const [selectedPeriod, setSelectedPeriod] = useState<SchoolPeriod>(() => periodForDate(todayIso));
 
   const sortedSubjects = [...subjects].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const averages = subjectAverages(grades);
-  const media = generalAverage(grades);
-  const recentGrades = [...grades].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
-  const trend = [...grades]
+  const periodAveragesMap = periodAverages(grades);
+
+  const periodGrades = grades.filter((g) => periodOfGrade(g) === selectedPeriod);
+  const averages = subjectAverages(periodGrades);
+  const media = generalAverage(periodGrades);
+  const recentGrades = [...periodGrades]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 5);
+  const trend = [...periodGrades]
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
     .map((g) => ({ date: g.date, value: g.value }));
-  const nextExams = upcomingExams(exams, today).slice(0, 4);
+  const nextExams = upcomingExams(
+    exams.filter((e) => periodOfExam(e) === selectedPeriod),
+    today,
+  ).slice(0, 4);
+
+  const firstAvg = periodAveragesMap.trimestre;
+  const secondAvg = periodAveragesMap.pentamestre;
+  const comparison =
+    firstAvg !== null && secondAvg !== null ? secondAvg - firstAvg : null;
 
   const subjectColor = (id: string) => {
     const idx = sortedSubjects.findIndex((s) => s.id === id);
@@ -150,6 +176,7 @@ export function SchoolPage() {
       subjectId: gradeSubject,
       value,
       type: gradeType,
+      period: gradePeriod,
       date: gradeDate,
       createdAt: new Date().toISOString(),
     };
@@ -164,6 +191,7 @@ export function SchoolPage() {
       id: createId(),
       subjectId: examSubject,
       title: examTitle.trim() || 'Verifica',
+      period: examPeriod,
       dueDate: examDate,
       createdAt: new Date().toISOString(),
     };
@@ -188,18 +216,89 @@ export function SchoolPage() {
         <h1 className="serif mt-1 text-[64px] leading-none text-white md:text-[96px]">
           {media === null ? '—' : <AnimatedNumber value={media} decimals={1} />}
         </h1>
-        <p className="mt-1 flex items-center justify-center gap-2 text-[15px] text-white/80">
-          media generale
+        <p className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[15px] text-white/80">
+          <span>media generale</span>
+          <span className="rounded-full bg-violet-400/20 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wider text-violet-200">
+            {SCHOOL_PERIOD_LABELS[selectedPeriod]}
+          </span>
           <span className="rounded-full bg-cyan-400/15 px-2.5 py-0.5 text-xs font-medium text-cyan-300">
             {sortedSubjects.length} {sortedSubjects.length === 1 ? 'materia' : 'materie'}
           </span>
         </p>
       </header>
 
-      <div className="mt-6 grid grid-cols-1 gap-5 md:mt-8 md:grid-cols-3 md:gap-6">
+      {/* SELEZIONE PERIODO + CONFRONTO */}
+      <div className="mt-6 md:mt-8" role="group" aria-label="Periodo scolastico">
+        <div className="grid grid-cols-2 gap-3">
+          {SCHOOL_PERIODS.map((p) => {
+            const active = selectedPeriod === p;
+            return (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setSelectedPeriod(p)}
+                aria-pressed={active}
+                className={cn(
+                  'glass flex min-h-[68px] items-center justify-between gap-2 px-4 py-3 text-left transition-colors md:px-6',
+                  active
+                    ? 'border-violet-300/50 bg-violet-400/15 text-white'
+                    : 'text-muted hover:border-white/20 hover:text-white',
+                )}
+              >
+                <span className="flex flex-col">
+                  <span
+                    className={cn(
+                      'text-[11px] font-semibold uppercase tracking-[0.14em] md:text-xs',
+                      active ? 'text-cyan-300' : 'text-muted',
+                    )}
+                  >
+                    {SCHOOL_PERIOD_LABELS[p]}
+                  </span>
+                  <span className="mt-0.5 text-[11px] text-muted md:text-xs">
+                    {periodAveragesMap[p] === null ? 'nessun voto' : 'media del periodo'}
+                  </span>
+                </span>
+                <span className="serif text-2xl font-semibold text-white md:text-3xl">
+                  {periodAveragesMap[p] === null ? '—' : formatGrade(periodAveragesMap[p]!)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {comparison !== null && (
+          <p className="mt-3 text-center text-xs text-muted md:text-sm">
+            Confronto:{' '}
+            <span className="text-white">
+              {SCHOOL_PERIOD_SHORT_LABELS.trimestre} {formatGrade(firstAvg!)}
+            </span>{' '}
+            <span className="text-muted">·</span>{' '}
+            <span className="text-white">
+              {SCHOOL_PERIOD_SHORT_LABELS.pentamestre} {formatGrade(secondAvg!)}
+            </span>{' '}
+            <span
+              className={cn(
+                'ml-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+                comparison > 0
+                  ? 'bg-emerald-400/15 text-emerald-300'
+                  : comparison < 0
+                    ? 'bg-rose-400/15 text-rose-300'
+                    : 'bg-white/10 text-muted',
+              )}
+            >
+              {comparison === 0
+                ? 'stessa media'
+                : `${comparison > 0 ? '+' : '−'}${Math.abs(comparison).toFixed(1).replace('.', ',')} nel pentamestre`}
+            </span>
+          </p>
+        )}
+      </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-5 md:mt-6 md:grid-cols-3 md:gap-6">
         {/* MATERIE */}
         <section className="glass flex flex-col p-5 md:p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">Materie</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">
+            Materie <span className="text-muted">· {SCHOOL_PERIOD_LABELS[selectedPeriod]}</span>
+          </h2>
           <ul className="mt-4 flex-1 space-y-1">
             {sortedSubjects.length === 0 && (
               <li className="py-6 text-center text-sm text-muted">Nessuna materia. Aggiungine una qui sotto.</li>
@@ -242,7 +341,9 @@ export function SchoolPage() {
 
         {/* ANDAMENTO (solo PC: su telefono resta la media in alto) */}
         <section className="glass hidden flex-col p-6 md:flex">
-          <h2 className="text-center text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">Andamento</h2>
+          <h2 className="text-center text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">
+            Andamento <span className="text-muted">· {SCHOOL_PERIOD_LABELS[selectedPeriod]}</span>
+          </h2>
           <div className="mt-2 flex-1">
             <TrendChart points={trend} />
           </div>
@@ -258,7 +359,9 @@ export function SchoolPage() {
         {/* VERIFICHE + VOTI */}
         <div className="flex flex-col gap-5 md:gap-6">
           <section className="glass hidden p-6 md:block">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">Prossime verifiche</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">
+              Prossime verifiche <span className="text-muted">· {SCHOOL_PERIOD_LABELS[selectedPeriod]}</span>
+            </h2>
             <ul className="mt-3 space-y-2">
               {nextExams.length === 0 && (
                 <li className="py-3 text-center text-sm text-muted">Nessuna verifica in programma.</li>
@@ -297,7 +400,10 @@ export function SchoolPage() {
                 className="field"
                 type="date"
                 value={examDate}
-                onChange={(e) => setExamDate(e.target.value)}
+                onChange={(e) => {
+                  setExamDate(e.target.value);
+                  if (e.target.value) setExamPeriod(periodForDate(e.target.value));
+                }}
                 aria-label="Data verifica"
               />
               <input
@@ -307,6 +413,18 @@ export function SchoolPage() {
                 onChange={(e) => setExamTitle(e.target.value)}
                 aria-label="Argomento verifica"
               />
+              <select
+                className="field col-span-2"
+                value={examPeriod}
+                onChange={(e) => setExamPeriod(e.target.value as SchoolPeriod)}
+                aria-label="Periodo verifica"
+              >
+                {SCHOOL_PERIODS.map((p) => (
+                  <option key={p} value={p}>
+                    {SCHOOL_PERIOD_LABELS[p]}
+                  </option>
+                ))}
+              </select>
               <button type="submit" className="btn-ghost col-span-2">
                 <CalendarClock className="h-4 w-4" aria-hidden="true" />
                 Aggiungi verifica
@@ -315,10 +433,12 @@ export function SchoolPage() {
           </section>
 
           <section className="glass flex-1 p-5 md:p-6">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-300">Voti recenti</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-300">
+              Voti recenti <span className="text-muted">· {SCHOOL_PERIOD_LABELS[selectedPeriod]}</span>
+            </h2>
             <ul className="mt-3 space-y-2">
               {recentGrades.length === 0 && (
-                <li className="py-3 text-center text-sm text-muted">Nessun voto registrato.</li>
+                <li className="py-3 text-center text-sm text-muted">Nessun voto in questo periodo.</li>
               )}
               {recentGrades.map((grade) => (
                 <li key={grade.id} className="group flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-3 py-2">
@@ -344,6 +464,19 @@ export function SchoolPage() {
                     ))}
                     <button
                       type="button"
+                      onClick={() =>
+                        db.grades.put({
+                          ...grade,
+                          period: periodOfGrade(grade) === 'trimestre' ? 'pentamestre' : 'trimestre',
+                        })
+                      }
+                      className="ml-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-muted transition-colors hover:text-white"
+                      title="Sposta voto nell'altro periodo"
+                    >
+                      {SCHOOL_PERIOD_SHORT_LABELS[periodOfGrade(grade)]}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => db.grades.delete(grade.id)}
                       aria-label={`Elimina voto ${nameOf(grade.subjectId)}`}
                       className="ml-1 p-1.5 text-muted/40 hover:text-rose-300"
@@ -364,7 +497,10 @@ export function SchoolPage() {
         {sortedSubjects.length === 0 ? (
           <p className="mt-3 text-sm text-muted">Crea prima una materia, poi potrai aggiungere i voti.</p>
         ) : (
-          <form onSubmit={addGrade} className="mt-4 grid grid-cols-2 items-end gap-3 md:grid-cols-[1.4fr_0.7fr_0.9fr_1fr_auto]">
+          <form
+            onSubmit={addGrade}
+            className="mt-4 grid grid-cols-2 items-end gap-3 md:grid-cols-[1.4fr_0.7fr_0.9fr_1fr_1.1fr_auto]"
+          >
             <label className="col-span-2 flex flex-col gap-1.5 text-xs text-muted md:col-span-1">
               Materia
               <select className="field" value={gradeSubject} onChange={(e) => setGradeSubject(e.target.value)}>
@@ -398,7 +534,29 @@ export function SchoolPage() {
             </label>
             <label className="flex flex-col gap-1.5 text-xs text-muted">
               Data
-              <input className="field" type="date" value={gradeDate} onChange={(e) => setGradeDate(e.target.value)} />
+              <input
+                className="field"
+                type="date"
+                value={gradeDate}
+                onChange={(e) => {
+                  setGradeDate(e.target.value);
+                  if (e.target.value) setGradePeriod(periodForDate(e.target.value));
+                }}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-xs text-muted">
+              Periodo
+              <select
+                className="field"
+                value={gradePeriod}
+                onChange={(e) => setGradePeriod(e.target.value as SchoolPeriod)}
+              >
+                {SCHOOL_PERIODS.map((p) => (
+                  <option key={p} value={p}>
+                    {SCHOOL_PERIOD_LABELS[p]}
+                  </option>
+                ))}
+              </select>
             </label>
             <button type="submit" className="btn-primary col-span-2 md:col-span-1">
               <Plus className="h-4 w-4" aria-hidden="true" />

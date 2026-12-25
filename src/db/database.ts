@@ -23,6 +23,7 @@ import type {
   Target,
   TrainingSession,
 } from './nuovi-tipi';
+import { normalizePeriod } from '../lib/stats';
 
 export const DB_NAME = 'mylife';
 
@@ -30,6 +31,7 @@ export const DB_NAME = 'mylife';
  * Lo schema è versionato: ogni modifica futura aggiunge `this.version(n).stores({...})`.
  * Version 3: esercizi/workout (legacy).
  * Version 4: tabelle della release 2027 (scuola, fitness, obiettivi, progetti, diario, task).
+ * Version 5: periodo scolastico su voti e verifiche (dati vecchi assegnati dalla data).
  * Le tabelle legacy restano intatte per non perdere dati già salvati.
  */
 export class MyLifeDatabase extends Dexie {
@@ -82,6 +84,25 @@ export class MyLifeDatabase extends Dexie {
       diary: 'id, date',
       tasks: 'id, date, done, createdAt',
     });
+    this.version(5)
+      .stores({
+        grades: 'id, subjectId, type, period, date, createdAt',
+        exams: 'id, subjectId, period, dueDate, createdAt',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('grades')
+          .toCollection()
+          .modify((grade: { date?: string; period?: unknown }) => {
+            grade.period = normalizePeriod(grade.period, grade.date ?? '');
+          });
+        await tx
+          .table('exams')
+          .toCollection()
+          .modify((exam: { dueDate?: string; period?: unknown }) => {
+            exam.period = normalizePeriod(exam.period, exam.dueDate ?? '');
+          });
+      });
   }
 }
 

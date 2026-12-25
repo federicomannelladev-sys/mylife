@@ -310,3 +310,38 @@ describe('importDatabase — errore durante la scrittura', () => {
     expect(keys.length).toBe(uniqueKeys.size);
   });
 });
+
+describe('importDatabase — backup vecchi senza periodo', () => {
+  beforeEach(async () => {
+    await db.grades.clear();
+    await db.exams.clear();
+  });
+
+  it('assegna il periodo da data a voti e verifiche senza periodo', async () => {
+    const now = new Date().toISOString();
+    const backup = validateBackup({
+      formatVersion: BACKUP_FORMAT_VERSION,
+      exportedAt: now,
+      data: {
+        settings: [],
+        habits: [],
+        dailyRecords: [],
+        goals: [],
+        projects: [],
+        school: [],
+        fitness: [],
+        learning: [],
+        exercises: [],
+        workouts: [],
+        subjects: [{ id: 's1', name: 'Matematica', color: '#a78bfa', createdAt: now }],
+        grades: [{ id: 'g1', subjectId: 's1', value: 8, type: 'scritto', date: '2026-11-10', createdAt: now }],
+        exams: [{ id: 'e1', subjectId: 's1', title: 'Verifica', dueDate: '2027-02-01', createdAt: now }],
+      },
+    });
+
+    await importDatabase(backup);
+
+    expect((await db.grades.get('g1'))?.period).toBe('trimestre');
+    expect((await db.exams.get('e1'))?.period).toBe('pentamestre');
+  });
+});

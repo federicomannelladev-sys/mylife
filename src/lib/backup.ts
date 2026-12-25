@@ -21,6 +21,7 @@ import type {
   Target,
   TrainingSession,
 } from '../db/nuovi-tipi';
+import { normalizePeriod } from './stats';
 
 /** Versione del formato di esportazione. */
 export const BACKUP_FORMAT_VERSION = 1;
@@ -307,8 +308,15 @@ export async function importDatabase(backup: BackupFile): Promise<void> {
     await put(db.exercises, d.exercises);
     await put(db.workouts, d.workouts);
     await put(db.subjects, d.subjects ?? []);
-    await put(db.grades, d.grades ?? []);
-    await put(db.exams, d.exams ?? []);
+    // Backup vecchi: assegna il periodo mancante in base alla data.
+    await put(
+      db.grades,
+      (d.grades ?? []).map((g) => ({ ...g, period: normalizePeriod(g.period, g.date) })),
+    );
+    await put(
+      db.exams,
+      (d.exams ?? []).map((e) => ({ ...e, period: normalizePeriod(e.period, e.dueDate) })),
+    );
     await put(db.sessions, d.sessions ?? []);
     await put(db.targets, d.targets ?? []);
     await put(db.plans, d.plans ?? []);

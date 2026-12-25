@@ -2,12 +2,14 @@ import type {
   Plan,
   Exam,
   Grade,
+  SchoolPeriod,
   Subject,
   Target,
   TrainingSession,
   DiaryEntry,
   DayTask,
 } from '../db/nuovi-tipi';
+import { SCHOOL_PERIODS } from '../db/nuovi-tipi';
 import type { ISODate, Timestamp } from '../db/types';
 import { parseISODate, startOfDay, toISODate } from './date';
 
@@ -33,6 +35,37 @@ export function subjectAverages(grades: Grade[]): Map<string, number | null> {
 /** Media generale: media di tutti i voti, senza pesi. */
 export function generalAverage(grades: Grade[]): number | null {
   return average(grades.map((g) => g.value));
+}
+
+/** Periodo di una data ISO: settembre-dicembre = primo trimestre, gennaio in poi = secondo pentamestre. */
+export function periodForDate(date: ISODate): SchoolPeriod {
+  const match = /^(\d{4})-(\d{2})/.exec(date);
+  const month = match ? Number(match[2]) : 0;
+  return month >= 9 ? 'trimestre' : 'pentamestre';
+}
+
+/** Normalizza un periodo sconosciuto o mancante in base alla data. */
+export function normalizePeriod(period: unknown, date: ISODate): SchoolPeriod {
+  return SCHOOL_PERIODS.includes(period as SchoolPeriod) ? (period as SchoolPeriod) : periodForDate(date);
+}
+
+/** Periodo di un voto (fallback sulla data per i dati vecchi senza periodo). */
+export function periodOfGrade(grade: Pick<Grade, 'date'> & { period?: SchoolPeriod }): SchoolPeriod {
+  return normalizePeriod(grade.period, grade.date);
+}
+
+/** Periodo di una verifica (fallback sulla data per i dati vecchi senza periodo). */
+export function periodOfExam(exam: Pick<Exam, 'dueDate'> & { period?: SchoolPeriod }): SchoolPeriod {
+  return normalizePeriod(exam.period, exam.dueDate);
+}
+
+/** Media per periodo scolastico. */
+export function periodAverages(grades: Grade[]): Record<SchoolPeriod, number | null> {
+  const result: Record<SchoolPeriod, number | null> = { trimestre: null, pentamestre: null };
+  for (const period of SCHOOL_PERIODS) {
+    result[period] = generalAverage(grades.filter((g) => periodOfGrade(g) === period));
+  }
+  return result;
 }
 
 /** Formatta un numero con virgola italiana e una cifra decimale. */

@@ -7,6 +7,10 @@ import {
   dayPercent,
   formatMedia,
   generalAverage,
+  periodForDate,
+  periodAverages,
+  periodOfExam,
+  periodOfGrade,
   subjectAverages,
   upcomingExams,
   workoutStreak,
@@ -17,9 +21,9 @@ const now = new Date().toISOString();
 
 describe('medie scuola', () => {
   const grades: Grade[] = [
-    { id: 'g1', subjectId: 's1', value: 8, type: 'scritto', date: '2027-01-10', createdAt: now },
-    { id: 'g2', subjectId: 's1', value: 7, type: 'orale', date: '2027-01-12', createdAt: now },
-    { id: 'g3', subjectId: 's2', value: 9, type: 'verifica', date: '2027-01-11', createdAt: now },
+    { id: 'g1', subjectId: 's1', value: 8, type: 'scritto', period: 'pentamestre', date: '2027-01-10', createdAt: now },
+    { id: 'g2', subjectId: 's1', value: 7, type: 'orale', period: 'pentamestre', date: '2027-01-12', createdAt: now },
+    { id: 'g3', subjectId: 's2', value: 9, type: 'verifica', period: 'pentamestre', date: '2027-01-11', createdAt: now },
   ];
 
   it('calcola la media per materia senza pesi', () => {
@@ -39,6 +43,40 @@ describe('medie scuola', () => {
   });
 });
 
+describe('periodi scuola', () => {
+  const now = new Date().toISOString();
+  const mk = (id: string, value: number, date: string, period?: 'trimestre' | 'pentamestre') =>
+    ({ id, subjectId: 's1', value, type: 'scritto', date, createdAt: now, period }) as Grade;
+
+  it('assegna il periodo dalla data: set-dic trimestre, gen in poi pentamestre', () => {
+    expect(periodForDate('2026-09-15')).toBe('trimestre');
+    expect(periodForDate('2026-12-31')).toBe('trimestre');
+    expect(periodForDate('2027-01-01')).toBe('pentamestre');
+    expect(periodForDate('2027-05-20')).toBe('pentamestre');
+  });
+
+  it('usa il periodo salvato e per i dati vecchi ricade sulla data', () => {
+    const legacy = mk('g0', 7, '2026-11-10');
+    expect(legacy.period).toBeUndefined();
+    expect(periodOfGrade(legacy)).toBe('trimestre');
+    expect(periodOfGrade(mk('g1', 8, '2026-11-10', 'pentamestre'))).toBe('pentamestre');
+    expect(periodOfExam({ dueDate: '2027-02-01' })).toBe('pentamestre');
+  });
+
+  it('calcola la media di ogni periodo', () => {
+    const grades: Grade[] = [
+      mk('g1', 8, '2026-10-01', 'trimestre'),
+      mk('g2', 6, '2026-11-01', 'trimestre'),
+      mk('g3', 9, '2027-02-01', 'pentamestre'),
+      mk('g4', 7, '2026-12-01'), // vecchio senza periodo: trimestre
+    ];
+    const avgs = periodAverages(grades);
+    expect(avgs.trimestre).toBeCloseTo(7);
+    expect(avgs.pentamestre).toBe(9);
+    expect(periodAverages([])).toEqual({ trimestre: null, pentamestre: null });
+  });
+});
+
 describe('conto alla rovescia', () => {
   const today = new Date(2027, 0, 10);
 
@@ -51,9 +89,9 @@ describe('conto alla rovescia', () => {
 
   it('filtra e ordina le prossime verifiche', () => {
     const exams: Exam[] = [
-      { id: 'e1', subjectId: 's1', title: 'A', dueDate: '2027-01-08', createdAt: now },
-      { id: 'e2', subjectId: 's1', title: 'B', dueDate: '2027-01-15', createdAt: now },
-      { id: 'e3', subjectId: 's1', title: 'C', dueDate: '2027-01-12', createdAt: now },
+      { id: 'e1', subjectId: 's1', title: 'A', period: 'pentamestre', dueDate: '2027-01-08', createdAt: now },
+      { id: 'e2', subjectId: 's1', title: 'B', period: 'pentamestre', dueDate: '2027-01-15', createdAt: now },
+      { id: 'e3', subjectId: 's1', title: 'C', period: 'pentamestre', dueDate: '2027-01-12', createdAt: now },
     ];
     expect(upcomingExams(exams, today).map((e) => e.id)).toEqual(['e3', 'e2']);
   });
