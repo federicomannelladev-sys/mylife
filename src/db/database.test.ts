@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import Dexie from 'dexie';
 import { MyLifeDatabase, db } from './database';
 import { getSetting, removeSetting, setSetting } from './settings';
 
@@ -183,5 +184,38 @@ describe('helper settings', () => {
     const row = await db.settings.get('preferences.weekStartsOn');
     expect(row?.value).toBe(1);
     expect(Number.isNaN(Date.parse(row?.updatedAt ?? ''))).toBe(false);
+  });
+});
+
+describe('migrazione obiettivi 2027', () => {
+  it('toglie le voci eliminate, rinumera le altre e conserva i valori salvati', async () => {
+    const name = `mylife-mig-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const old = new Dexie(name);
+    old.version(6).stores({ yearGoals: 'id, kind, order' });
+    await old.open();
+    const now = new Date().toISOString();
+    await old.table('yearGoals').bulkPut([
+      { id: 'annuale-05', kind: 'annual', title: 'App', current: 0, target: 20, unit: 'utenti', done: false, order: 5, updatedAt: now },
+      { id: 'annuale-06', kind: 'annual', title: '24 libri letti', current: 7, target: 24, unit: 'libri', done: false, order: 6, updatedAt: now },
+      { id: 'mese-03', kind: 'monthly', month: 'Marzo', title: 'Presentare', current: 0, target: 1, unit: '', done: false, order: 3, updatedAt: now },
+      { id: 'mese-06', kind: 'monthly', month: 'Giugno', title: 'Rivedere', current: 0, target: 1, unit: '', done: true, order: 6, updatedAt: now },
+    ]);
+    old.close();
+
+    const migrated = new MyLifeDatabase(name);
+    try {
+      await migrated.open();
+      expect(await migrated.yearGoals.get('annuale-05')).toBeUndefined();
+      expect(await migrated.yearGoals.get('mese-03')).toBeUndefined();
+      const books = await migrated.yearGoals.get('annuale-06');
+      expect(books?.order).toBe(5);
+      expect(books?.current).toBe(7);
+      const june = await migrated.yearGoals.get('mese-06');
+      expect(june?.order).toBe(3);
+      expect(june?.done).toBe(true);
+    } finally {
+      migrated.close();
+      await migrated.delete();
+    }
   });
 });

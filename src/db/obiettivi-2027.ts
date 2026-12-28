@@ -56,7 +56,12 @@ const MONTHS: { id: string; month: string; title: string }[] = [
 ];
 
 /** Id degli obiettivi eliminati dalla sezione (usati dalla migrazione del database). */
-export const REMOVED_YEAR_GOAL_IDS: readonly string[] = ['annuale-05'];
+export const REMOVED_YEAR_GOAL_IDS: readonly string[] = [
+  'annuale-05',
+  'mese-03',
+  'mese-04',
+  'mese-05',
+];
 
 /** Obiettivi 2027 predefiniti: 11 annuali e 9 mensili. */
 export const YEAR_GOALS_2027: YearGoal[] = [

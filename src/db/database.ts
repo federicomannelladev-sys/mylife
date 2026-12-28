@@ -24,6 +24,7 @@ import type {
   TrainingSession,
 } from './nuovi-tipi';
 import type { YearGoal } from './obiettivi-2027';
+import { YEAR_GOALS_2027, REMOVED_YEAR_GOAL_IDS } from './obiettivi-2027';
 import { normalizePeriod } from '../lib/stats';
 
 export const DB_NAME = 'mylife';
@@ -34,6 +35,7 @@ export const DB_NAME = 'mylife';
  * Version 4: tabelle della release 2027 (scuola, fitness, obiettivi, progetti, diario, task).
  * Version 5: periodo scolastico su voti e verifiche (dati vecchi assegnati dalla data).
  * Version 6: obiettivi 2027 (annuali e mensili).
+ * Version 7: obiettivi 2027 aggiornati (tolti 1 annuale e 3 mesi, ordini rinumerati).
  * Le tabelle legacy restano intatte per non perdere dati già salvati.
  */
 export class MyLifeDatabase extends Dexie {
@@ -109,6 +111,25 @@ export class MyLifeDatabase extends Dexie {
     this.version(6).stores({
       yearGoals: 'id, kind, order',
     });
+    this.version(7)
+      .stores({
+        yearGoals: 'id, kind, order',
+      })
+      .upgrade(async (tx) => {
+        const table = tx.table('yearGoals');
+        await table.bulkDelete([...REMOVED_YEAR_GOAL_IDS]);
+        const rows = (await table.toArray()) as YearGoal[];
+        for (const row of rows) {
+          const def = YEAR_GOALS_2027.find((g) => g.id === row.id);
+          if (!def) {
+            await table.delete(row.id);
+            continue;
+          }
+          if (row.order !== def.order || row.kind !== def.kind || row.month !== def.month) {
+            await table.update(row.id, { order: def.order, kind: def.kind, month: def.month });
+          }
+        }
+      });
   }
 }
 
