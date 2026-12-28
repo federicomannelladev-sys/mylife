@@ -1,53 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect } from 'react';
 import { db } from '../../db';
-import type { YearGoal } from '../../db/obiettivi-2027';
 import { YEAR_GOALS_2027, sortYearGoals } from '../../db/obiettivi-2027';
 import { getSetting, setSetting } from '../../db/settings';
 import { AnnualGoals } from './AnnualGoals';
-
-/** Riga di un obiettivo mensile: casella da spuntare quando è fatto. */
-function MonthlyGoalRow({ goal }: { goal: YearGoal }) {
-  const toggle = () => {
-    const done = !goal.done;
-    db.yearGoals.put({
-      ...goal,
-      done,
-      current: done ? goal.target : 0,
-      updatedAt: new Date().toISOString(),
-    });
-  };
-
-  return (
-    <li>
-      <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5 transition-colors hover:bg-white/[0.06] md:p-4">
-        <input
-          type="checkbox"
-          checked={goal.done}
-          onChange={toggle}
-          aria-label={`${goal.month}: ${goal.title}`}
-          className="mt-0.5 h-5 w-5 shrink-0 accent-violet-500"
-        />
-        <span className="min-w-0 flex-1">
-          <span
-            className={`block text-[11px] font-semibold uppercase tracking-[0.14em] ${
-              goal.done ? 'text-emerald-300' : 'text-cyan-300'
-            }`}
-          >
-            {goal.month}
-          </span>
-          <span
-            className={`mt-0.5 block text-[15px] leading-snug ${
-              goal.done ? 'text-white/50 line-through' : 'text-white'
-            }`}
-          >
-            {goal.title}
-          </span>
-        </span>
-      </label>
-    </li>
-  );
-}
+import { MonthlyGoals } from './MonthlyGoals';
 
 export function Goals2027() {
   const goals = useLiveQuery(() => db.yearGoals.toArray(), []);
@@ -71,9 +28,7 @@ export function Goals2027() {
   const annual = sortedGoals.filter((g) => g.kind === 'annual');
   const annualDone = annual.filter((g) => g.current >= g.target).length;
   const annualPercent = annual.length === 0 ? 0 : Math.round((annualDone / annual.length) * 100);
-  const monthly = (goals ?? [])
-    .filter((g) => g.kind === 'monthly')
-    .sort((a, b) => a.order - b.order);
+  const monthly = sortedGoals.filter((g) => g.kind === 'monthly');
   const monthlyDone = monthly.filter((g) => g.done).length;
 
   return (
@@ -101,11 +56,7 @@ export function Goals2027() {
           Obiettivi del mese <span className="text-muted">· {monthlyDone} su {monthly.length}</span>
         </h2>
         <p className="mt-1 text-xs text-muted">Spunta il mese quando l'obiettivo è fatto.</p>
-        <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {monthly.map((goal) => (
-            <MonthlyGoalRow key={goal.id} goal={goal} />
-          ))}
-        </ul>
+        <MonthlyGoals goals={monthly} />
       </div>
     </section>
   );
