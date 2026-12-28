@@ -7,6 +7,7 @@ import { ACCENT_COLORS } from '../../db/nuovi-tipi';
 import { createId } from '../../lib/id';
 import { colorForIndex, completedTargetsPercent } from '../../lib/stats';
 import { AnimatedNumber, ProgressRing } from '../../components/ui/ProgressRing';
+import { Goals2027 } from './Goals2027';
 
 export function GoalsPage() {
   const targets = useLiveQuery(() => db.targets.toArray(), []) ?? [];
@@ -146,6 +147,8 @@ export function GoalsPage() {
           </p>
         </section>
       </div>
+
+      <Goals2027 />
     </div>
   );
 }
