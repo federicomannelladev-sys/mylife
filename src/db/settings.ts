@@ -5,7 +5,8 @@ import type { ThemePreference } from './types';
 export type SettingKey =
   | 'profile.displayName'
   | 'preferences.weekStartsOn'
-  | 'yearGoals.seeded';
+  | 'yearGoals.seeded'
+  | 'senza.counters';
 
 export async function getSetting<T>(key: SettingKey): Promise<T | undefined> {
   const row = await db.settings.get(key);

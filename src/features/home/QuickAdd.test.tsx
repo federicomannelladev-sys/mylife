@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db';
@@ -16,8 +16,9 @@ describe('Home — aggiunta rapida dalle frasi', () => {
     const today = toISODate(new Date());
     renderApp('/');
 
-    await user.type(await screen.findByLabelText("Scrivi un'attività con giorno e ora"), 'cena alle 20');
-    await user.click(screen.getByRole('button', { name: 'Aggiungi' }));
+    const section = await screen.findByRole('region', { name: 'Aggiunta rapida dalle frasi' });
+    await user.type(within(section).getByLabelText("Scrivi un'attività con giorno e ora"), 'cena alle 20');
+    await user.click(within(section).getByRole('button', { name: 'Aggiungi' }));
 
     expect(await screen.findByText(/Aggiunto: cena · oggi alle 20:00/)).toBeInTheDocument();
     await waitFor(async () => {
@@ -32,8 +33,9 @@ describe('Home — aggiunta rapida dalle frasi', () => {
     const user = userEvent.setup();
     renderApp('/');
 
-    await user.type(await screen.findByLabelText("Scrivi un'attività con giorno e ora"), 'leggere domani');
-    await user.click(screen.getByRole('button', { name: 'Aggiungi' }));
+    const section = await screen.findByRole('region', { name: 'Aggiunta rapida dalle frasi' });
+    await user.type(within(section).getByLabelText("Scrivi un'attività con giorno e ora"), 'leggere domani');
+    await user.click(within(section).getByRole('button', { name: 'Aggiungi' }));
 
     expect(await screen.findByText(/Aggiunto: leggere · domani, senza ora/)).toBeInTheDocument();
     await waitFor(async () => {

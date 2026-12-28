@@ -7,6 +7,7 @@ import { dayPercent } from '../../lib/stats';
 import { ActivityGraph } from './ActivityGraph';
 import { QuickAdd } from './QuickAdd';
 import { YearDots } from './YearDots';
+import { WithoutDays } from './WithoutDays';
 
 interface Slice {
   id: string;
@@ -193,6 +194,8 @@ export function HomePage() {
       </p>
 
       <QuickAdd />
+
+      <WithoutDays />
 
       <YearDots />
 
