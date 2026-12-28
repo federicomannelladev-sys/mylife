@@ -5,6 +5,7 @@ import { db } from '../../db';
 import { toISODate } from '../../lib/date';
 import { dayPercent } from '../../lib/stats';
 import { ActivityGraph } from './ActivityGraph';
+import { QuickAdd } from './QuickAdd';
 
 interface Slice {
   id: string;
@@ -189,6 +190,8 @@ export function HomePage() {
       <p className="animate-fade-in px-4 pb-2 text-center text-xs text-muted md:text-[13px]" style={{ animationDelay: '700ms' }}>
         Clicca uno spicchio per aprire la sezione · {tasks.filter((t) => t.done).length} di {tasks.length} task fatti oggi
       </p>
+
+      <QuickAdd />
 
       <ActivityGraph />
     </div>
