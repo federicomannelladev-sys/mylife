@@ -24,13 +24,15 @@ export interface YearGoal {
 
 const NOW: Timestamp = new Date().toISOString();
 
+/** Gli id restano stabili anche quando cambia il numero mostrato (order). */
 const annual = (
+  id: string,
   order: number,
   title: string,
   target: number,
   unit: string,
 ): YearGoal => ({
-  id: `annuale-${String(order).padStart(2, '0')}`,
+  id,
   kind: 'annual',
   title,
   current: 0,
@@ -56,20 +58,22 @@ const MONTHS: { month: string; title: string }[] = [
   { month: 'Dicembre', title: 'Rivedere gli obiettivi, registrare i progressi e fissare 3 priorità per il 2028' },
 ];
 
-/** Obiettivi 2027 predefiniti: 12 annuali e 12 mensili. */
+/** Id degli obiettivi eliminati dalla sezione (usati dalla migrazione del database). */
+export const REMOVED_YEAR_GOAL_IDS: readonly string[] = ['annuale-05'];
+
+/** Obiettivi 2027 predefiniti: 11 annuali e 9 mensili. */
 export const YEAR_GOALS_2027: YearGoal[] = [
-  annual(1, 'Media più alta di sempre, nessuna materia sotto 6 — tutto l’anno', 12, 'mesi'),
-  annual(2, 'REGOLITE: 1.000 iscritti entro giugno', 1000, 'iscritti'),
-  annual(3, '365 Short pubblicati nell’anno', 365, 'short'),
-  annual(4, 'Primo euro guadagnato online', 1, 'euro'),
-  annual(5, 'Un’app o un gioco pubblicato con almeno 20 utenti veri', 20, 'utenti'),
-  annual(6, '24 libri letti', 24, 'libri'),
-  annual(7, '40 settimane su 52 con almeno 3 allenamenti', 40, 'settimane'),
-  annual(8, 'Inglese: 15 minuti al giorno', 365, 'giorni'),
-  annual(9, 'Regalo per i miei genitori con i miei soldi', 1, 'fatto'),
-  annual(10, 'Viaggio di 2 giorni in moto con gli amici', 1, 'fatto'),
-  annual(11, '2-3 amici veri', 3, 'amici'),
-  annual(12, 'Una conversazione difficile affrontata', 1, 'fatto'),
+  annual('annuale-01', 1, 'Media più alta di sempre, nessuna materia sotto 6 — tutto l’anno', 12, 'mesi'),
+  annual('annuale-02', 2, 'REGOLITE: 1.000 iscritti entro giugno', 1000, 'iscritti'),
+  annual('annuale-03', 3, '365 Short pubblicati nell’anno', 365, 'short'),
+  annual('annuale-04', 4, 'Primo euro guadagnato online', 1, 'euro'),
+  annual('annuale-06', 5, '24 libri letti', 24, 'libri'),
+  annual('annuale-07', 6, '40 settimane su 52 con almeno 3 allenamenti', 40, 'settimane'),
+  annual('annuale-08', 7, 'Inglese: 15 minuti al giorno', 365, 'giorni'),
+  annual('annuale-09', 8, 'Regalo per i miei genitori con i miei soldi', 1, 'fatto'),
+  annual('annuale-10', 9, 'Viaggio di 2 giorni in moto con gli amici', 1, 'fatto'),
+  annual('annuale-11', 10, '2-3 amici veri', 3, 'amici'),
+  annual('annuale-12', 11, 'Una conversazione difficile affrontata', 1, 'fatto'),
   ...MONTHS.map((m, i) => ({
     id: `mese-${String(i + 1).padStart(2, '0')}`,
     kind: 'monthly' as const,
