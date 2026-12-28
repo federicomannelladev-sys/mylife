@@ -25,6 +25,7 @@ import {
 } from '../../lib/stats';
 import { AnimatedNumber, ProgressRing } from '../../components/ui/ProgressRing';
 import { cn } from '../../lib/cn';
+import { SubjectPanel } from './SubjectPanel';
 
 const GRADE_TYPES: GradeType[] = ['scritto', 'orale', 'verifica'];
 
@@ -123,8 +124,10 @@ export function SchoolPage() {
   const [examDate, setExamDate] = useState(todayIso);
   const [examPeriod, setExamPeriod] = useState<SchoolPeriod>(() => periodForDate(todayIso));
   const [selectedPeriod, setSelectedPeriod] = useState<SchoolPeriod>(() => periodForDate(todayIso));
+  const [openSubjectId, setOpenSubjectId] = useState<string | null>(null);
 
   const sortedSubjects = [...subjects].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const openSubject = sortedSubjects.find((s) => s.id === openSubjectId) ?? null;
   const periodAveragesMap = periodAverages(grades);
 
   const periodGrades = grades.filter((g) => periodOfGrade(g) === selectedPeriod);
@@ -310,9 +313,16 @@ export function SchoolPage() {
                   key={subject.id}
                   className="group flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-white/[0.04]"
                 >
-                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: subjectColor(subject.id) }} />
-                  <span className="flex-1 truncate text-[17px] text-white">{subject.name}</span>
-                  <span className="serif text-[26px] font-semibold text-white">{avg == null ? '—' : formatGrade(avg)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setOpenSubjectId(subject.id)}
+                    aria-label={`Apri voti di ${subject.name}`}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
+                  >
+                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: subjectColor(subject.id) }} />
+                    <span className="flex-1 truncate text-[17px] text-white">{subject.name}</span>
+                    <span className="serif text-[26px] font-semibold text-white">{avg == null ? '—' : formatGrade(avg)}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => removeSubject(subject)}
@@ -490,6 +500,14 @@ export function SchoolPage() {
           </section>
         </div>
       </div>
+
+      {openSubject && (
+        <SubjectPanel
+          subject={openSubject}
+          grades={grades.filter((g) => g.subjectId === openSubject.id)}
+          onClose={() => setOpenSubjectId(null)}
+        />
+      )}
 
       {/* Aggiunta rapida voto */}
       <section className="glass mt-5 p-5 md:mt-6 md:p-6">
