@@ -18,6 +18,8 @@ export interface YearGoal {
   unit: string;
   /** Spuntato per gli obiettivi mensili; true anche se un annuale arriva al target. */
   done: boolean;
+  /** Obiettivo annuale senza numero: si segna solo con una casella da spuntare. */
+  checkbox?: boolean;
   order: number;
   updatedAt: Timestamp;
 }
@@ -31,6 +33,7 @@ const annual = (
   title: string,
   target: number,
   unit: string,
+  checkbox = false,
 ): YearGoal => ({
   id,
   kind: 'annual',
@@ -39,9 +42,58 @@ const annual = (
   target,
   unit,
   done: false,
+  ...(checkbox ? { checkbox: true } : {}),
   order,
   updatedAt: NOW,
 });
+
+/** I dodici mesi in ordine cronologico. */
+export const MONTH_NAMES: readonly string[] = [
+  'Gennaio',
+  'Febbraio',
+  'Marzo',
+  'Aprile',
+  'Maggio',
+  'Giugno',
+  'Luglio',
+  'Agosto',
+  'Settembre',
+  'Ottobre',
+  'Novembre',
+  'Dicembre',
+];
+
+/** Posizione del mese nell'anno (0 = gennaio; 12 = mese sconosciuto, in fondo). */
+export function monthIndex(month?: string): number {
+  const index = MONTH_NAMES.indexOf(month ?? '');
+  return index === -1 ? MONTH_NAMES.length : index;
+}
+
+/** True se l'obiettivo annuale si segna solo con una casella (senza numero). */
+export function isCheckGoal(
+  goal: Pick<YearGoal, 'kind' | 'checkbox' | 'target' | 'unit'>,
+): boolean {
+  if (goal.kind !== 'annual') return false;
+  return goal.checkbox === true || (goal.target === 1 && goal.unit === 'fatto');
+}
+
+/** Valore attuale valido dopo un cambio di obiettivo: non supera il nuovo target. */
+export function clampCurrent(current: number, target: number): number {
+  if (!Number.isFinite(current)) return 0;
+  return Math.max(0, Math.min(current, target));
+}
+
+/** Ordina gli obiettivi annuali per numero e quelli mensili per mese, poi per ordine di inserimento. */
+export function sortYearGoals(goals: YearGoal[]): YearGoal[] {
+  return [...goals].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'annual' ? -1 : 1;
+    if (a.kind === 'monthly') {
+      const monthDiff = monthIndex(a.month) - monthIndex(b.month);
+      if (monthDiff !== 0) return monthDiff;
+    }
+    return a.order - b.order;
+  });
+}
 
 const MONTHS: { id: string; month: string; title: string }[] = [
   { id: 'mese-01', month: 'Gennaio', title: "Scegliere 3 priorità per l'anno e costruire una routine settimanale che regge" },
@@ -72,10 +124,10 @@ export const YEAR_GOALS_2027: YearGoal[] = [
   annual('annuale-06', 5, '24 libri letti', 24, 'libri'),
   annual('annuale-07', 6, '40 settimane su 52 con almeno 3 allenamenti', 40, 'settimane'),
   annual('annuale-08', 7, 'Inglese: 15 minuti al giorno', 365, 'giorni'),
-  annual('annuale-09', 8, 'Regalo per i miei genitori con i miei soldi', 1, 'fatto'),
-  annual('annuale-10', 9, 'Viaggio di 2 giorni in moto con gli amici', 1, 'fatto'),
+  annual('annuale-09', 8, 'Regalo per i miei genitori con i miei soldi', 1, 'fatto', true),
+  annual('annuale-10', 9, 'Viaggio di 2 giorni in moto con gli amici', 1, 'fatto', true),
   annual('annuale-11', 10, '2-3 amici veri', 3, 'amici'),
-  annual('annuale-12', 11, 'Una conversazione difficile affrontata', 1, 'fatto'),
+  annual('annuale-12', 11, 'Una conversazione difficile affrontata', 1, 'fatto', true),
   ...MONTHS.map((m, i) => ({
     id: m.id,
     kind: 'monthly' as const,

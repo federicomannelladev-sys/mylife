@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { db } from '../../db';
 import type { YearGoal } from '../../db/obiettivi-2027';
 import { YEAR_GOALS_2027 } from '../../db/obiettivi-2027';
+import { getSetting, setSetting } from '../../db/settings';
 
 const BAR_COLOR = '#a78bfa';
 
@@ -128,11 +129,20 @@ function MonthlyGoalRow({ goal }: { goal: YearGoal }) {
 export function Goals2027() {
   const goals = useLiveQuery(() => db.yearGoals.toArray(), []);
 
+  // I predefiniti si caricano una sola volta: se l'utente svuota la lista, resta vuota.
   useEffect(() => {
-    if (goals && goals.length === 0) {
-      void db.yearGoals.bulkPut(YEAR_GOALS_2027).catch(() => undefined);
-    }
-  }, [goals]);
+    void (async () => {
+      try {
+        const seeded = await getSetting<boolean>('yearGoals.seeded');
+        if (seeded) return;
+        const count = await db.yearGoals.count();
+        if (count === 0) await db.yearGoals.bulkPut(YEAR_GOALS_2027);
+        await setSetting('yearGoals.seeded', true);
+      } catch {
+        // Se la lettura fallisce, il caricamento riprova al prossimo avvio.
+      }
+    })();
+  }, []);
 
   const annual = (goals ?? [])
     .filter((g) => g.kind === 'annual')

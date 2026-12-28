@@ -4,8 +4,8 @@ import type { ThemePreference } from './types';
 /** Chiavi note della tabella settings. */
 export type SettingKey =
   | 'profile.displayName'
-
-  | 'preferences.weekStartsOn';
+  | 'preferences.weekStartsOn'
+  | 'yearGoals.seeded';
 
 export async function getSetting<T>(key: SettingKey): Promise<T | undefined> {
   const row = await db.settings.get(key);
