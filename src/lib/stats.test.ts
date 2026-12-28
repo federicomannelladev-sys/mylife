@@ -38,7 +38,8 @@ describe('medie scuola', () => {
   });
 
   it('formatta con la virgola', () => {
-    expect(formatMedia(7.44)).toBe('7,4');
+    expect(formatMedia(7.44)).toBe('7,44');
+    expect(formatMedia(7.4)).toBe('7,40');
     expect(formatMedia(null)).toBe('—');
   });
 });

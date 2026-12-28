@@ -29,7 +29,7 @@ import { cn } from '../../lib/cn';
 const GRADE_TYPES: GradeType[] = ['scritto', 'orale', 'verifica'];
 
 function formatGrade(value: number): string {
-  return value.toFixed(1).replace('.', ',');
+  return value.toFixed(2).replace('.', ',');
 }
 
 function TrendChart({ points }: { points: { date: string; value: number }[] }) {
@@ -214,7 +214,7 @@ export function SchoolPage() {
       <header className="text-center">
         <p className="label text-cyan-300">SCUOLA</p>
         <h1 className="serif mt-1 text-[64px] leading-none text-white md:text-[96px]">
-          {media === null ? '—' : <AnimatedNumber value={media} decimals={1} />}
+          {media === null ? '—' : <AnimatedNumber value={media} decimals={2} />}
         </h1>
         <p className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[15px] text-white/80">
           <span>media generale</span>
@@ -287,7 +287,7 @@ export function SchoolPage() {
             >
               {comparison === 0
                 ? 'stessa media'
-                : `${comparison > 0 ? '+' : '−'}${Math.abs(comparison).toFixed(1).replace('.', ',')} nel pentamestre`}
+                : `${comparison > 0 ? '+' : '−'}${Math.abs(comparison).toFixed(2).replace('.', ',')} nel pentamestre`}
             </span>
           </p>
         )}

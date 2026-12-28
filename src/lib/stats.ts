@@ -68,10 +68,10 @@ export function periodAverages(grades: Grade[]): Record<SchoolPeriod, number | n
   return result;
 }
 
-/** Formatta un numero con virgola italiana e una cifra decimale. */
+/** Formatta una media con virgola italiana e due cifre decimali. */
 export function formatMedia(value: number | null): string {
   if (value === null) return '—';
-  return value.toFixed(1).replace('.', ',');
+  return value.toFixed(2).replace('.', ',');
 }
 
 /** Giorni mancanti da oggi a una data ISO (0 = oggi, negativo = passato). */
