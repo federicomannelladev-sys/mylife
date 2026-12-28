@@ -23,6 +23,7 @@ import type {
   Target,
   TrainingSession,
 } from './nuovi-tipi';
+import type { YearGoal } from './obiettivi-2027';
 import { normalizePeriod } from '../lib/stats';
 
 export const DB_NAME = 'mylife';
@@ -32,6 +33,7 @@ export const DB_NAME = 'mylife';
  * Version 3: esercizi/workout (legacy).
  * Version 4: tabelle della release 2027 (scuola, fitness, obiettivi, progetti, diario, task).
  * Version 5: periodo scolastico su voti e verifiche (dati vecchi assegnati dalla data).
+ * Version 6: obiettivi 2027 (annuali e mensili).
  * Le tabelle legacy restano intatte per non perdere dati già salvati.
  */
 export class MyLifeDatabase extends Dexie {
@@ -57,6 +59,7 @@ export class MyLifeDatabase extends Dexie {
   plans!: Table<Plan, string>;
   diary!: Table<DiaryEntry, string>;
   tasks!: Table<DayTask, string>;
+  yearGoals!: Table<YearGoal, string>;
 
   constructor(name: string = DB_NAME) {
     super(name);
@@ -103,6 +106,9 @@ export class MyLifeDatabase extends Dexie {
             exam.period = normalizePeriod(exam.period, exam.dueDate ?? '');
           });
       });
+    this.version(6).stores({
+      yearGoals: 'id, kind, order',
+    });
   }
 }
 
