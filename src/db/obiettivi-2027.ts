@@ -43,19 +43,16 @@ const annual = (
   updatedAt: NOW,
 });
 
-const MONTHS: { month: string; title: string }[] = [
-  { month: 'Gennaio', title: "Scegliere 3 priorità per l'anno e costruire una routine settimanale che regge" },
-  { month: 'Febbraio', title: "Allenare una sola abilità ogni giorno (l'inglese) e chiedere a una persona esperta un parere specifico" },
-  { month: 'Marzo', title: 'Presentare MyLIFE in classe' },
-  { month: 'Aprile', title: 'Trovare un problema da risolvere e intervistare 5 compagni' },
-  { month: 'Maggio', title: "Definire l'offerta e mostrarla a 10 compagni" },
-  { month: 'Giugno', title: 'Rivedere i primi 5 mesi con onestà e togliere un impegno che non serve' },
-  { month: 'Luglio', title: 'Riallacciare con 3 persone care e tempo di qualità ogni settimana con qualcuno' },
-  { month: 'Agosto', title: 'Portfolio con 3 esempi e bio aggiornata' },
-  { month: 'Settembre', title: 'Checklist per un compito ricorrente e due sessioni di lavoro concentrate a settimana' },
-  { month: 'Ottobre', title: 'Proporre una collaborazione con un beneficio chiaro' },
-  { month: 'Novembre', title: 'Ringraziare 3 persone che mi hanno aiutato e scrivere 10 cose imparate' },
-  { month: 'Dicembre', title: 'Rivedere gli obiettivi, registrare i progressi e fissare 3 priorità per il 2028' },
+const MONTHS: { id: string; month: string; title: string }[] = [
+  { id: 'mese-01', month: 'Gennaio', title: "Scegliere 3 priorità per l'anno e costruire una routine settimanale che regge" },
+  { id: 'mese-02', month: 'Febbraio', title: "Allenare una sola abilità ogni giorno (l'inglese) e chiedere a una persona esperta un parere specifico" },
+  { id: 'mese-06', month: 'Giugno', title: 'Rivedere i primi 5 mesi con onestà e togliere un impegno che non serve' },
+  { id: 'mese-07', month: 'Luglio', title: 'Riallacciare con 3 persone care e tempo di qualità ogni settimana con qualcuno' },
+  { id: 'mese-08', month: 'Agosto', title: 'Portfolio con 3 esempi e bio aggiornata' },
+  { id: 'mese-09', month: 'Settembre', title: 'Checklist per un compito ricorrente e due sessioni di lavoro concentrate a settimana' },
+  { id: 'mese-10', month: 'Ottobre', title: 'Proporre una collaborazione con un beneficio chiaro' },
+  { id: 'mese-11', month: 'Novembre', title: 'Ringraziare 3 persone che mi hanno aiutato e scrivere 10 cose imparate' },
+  { id: 'mese-12', month: 'Dicembre', title: 'Rivedere gli obiettivi, registrare i progressi e fissare 3 priorità per il 2028' },
 ];
 
 /** Id degli obiettivi eliminati dalla sezione (usati dalla migrazione del database). */
@@ -75,7 +72,7 @@ export const YEAR_GOALS_2027: YearGoal[] = [
   annual('annuale-11', 10, '2-3 amici veri', 3, 'amici'),
   annual('annuale-12', 11, 'Una conversazione difficile affrontata', 1, 'fatto'),
   ...MONTHS.map((m, i) => ({
-    id: `mese-${String(i + 1).padStart(2, '0')}`,
+    id: m.id,
     kind: 'monthly' as const,
     month: m.month,
     title: m.title,
