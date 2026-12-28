@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { CalendarClock, Plus, Trash2 } from 'lucide-react';
 import { db } from '../../db';
-import type { Exam, Grade, GradeType, SchoolPeriod, Subject } from '../../db/nuovi-tipi';
+import type { Exam, GradeType, SchoolPeriod, Subject } from '../../db/nuovi-tipi';
 import {
   ACCENT_COLORS,
   SCHOOL_PERIODS,
@@ -114,11 +114,6 @@ export function SchoolPage() {
   const exams = useLiveQuery(() => db.exams.toArray(), []) ?? [];
 
   const [subjectName, setSubjectName] = useState('');
-  const [gradeSubject, setGradeSubject] = useState('');
-  const [gradeValue, setGradeValue] = useState('');
-  const [gradeType, setGradeType] = useState<GradeType>('scritto');
-  const [gradeDate, setGradeDate] = useState(todayIso);
-  const [gradePeriod, setGradePeriod] = useState<SchoolPeriod>(() => periodForDate(todayIso));
   const [examSubject, setExamSubject] = useState('');
   const [examTitle, setExamTitle] = useState('');
   const [examDate, setExamDate] = useState(todayIso);
@@ -167,24 +162,6 @@ export function SchoolPage() {
     };
     await db.subjects.put(subject);
     setSubjectName('');
-    if (!gradeSubject) setGradeSubject(subject.id);
-  };
-
-  const addGrade = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const value = Number(gradeValue.replace(',', '.'));
-    if (!gradeSubject || !Number.isFinite(value) || value < 0 || value > 10) return;
-    const grade: Grade = {
-      id: createId(),
-      subjectId: gradeSubject,
-      value,
-      type: gradeType,
-      period: gradePeriod,
-      date: gradeDate,
-      createdAt: new Date().toISOString(),
-    };
-    await db.grades.put(grade);
-    setGradeValue('');
   };
 
   const addExam = async (e: React.FormEvent) => {
@@ -208,8 +185,8 @@ export function SchoolPage() {
       await db.exams.where('subjectId').equals(subject.id).delete();
       await db.subjects.delete(subject.id);
     });
-    if (gradeSubject === subject.id) setGradeSubject('');
     if (examSubject === subject.id) setExamSubject('');
+    if (openSubjectId === subject.id) setOpenSubjectId(null);
   };
 
   return (
@@ -509,80 +486,6 @@ export function SchoolPage() {
         />
       )}
 
-      {/* Aggiunta rapida voto */}
-      <section className="glass mt-5 p-5 md:mt-6 md:p-6">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">Aggiungi un voto</h2>
-        {sortedSubjects.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">Crea prima una materia, poi potrai aggiungere i voti.</p>
-        ) : (
-          <form
-            onSubmit={addGrade}
-            className="mt-4 grid grid-cols-2 items-end gap-3 md:grid-cols-[1.4fr_0.7fr_0.9fr_1fr_1.1fr_auto]"
-          >
-            <label className="col-span-2 flex flex-col gap-1.5 text-xs text-muted md:col-span-1">
-              Materia
-              <select className="field" value={gradeSubject} onChange={(e) => setGradeSubject(e.target.value)}>
-                <option value="">Scegli…</option>
-                {sortedSubjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs text-muted">
-              Voto (decimi)
-              <input
-                className="field"
-                inputMode="decimal"
-                placeholder="8"
-                value={gradeValue}
-                onChange={(e) => setGradeValue(e.target.value)}
-              />
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs text-muted">
-              Tipo
-              <select className="field" value={gradeType} onChange={(e) => setGradeType(e.target.value as GradeType)}>
-                {GRADE_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs text-muted">
-              Data
-              <input
-                className="field"
-                type="date"
-                value={gradeDate}
-                onChange={(e) => {
-                  setGradeDate(e.target.value);
-                  if (e.target.value) setGradePeriod(periodForDate(e.target.value));
-                }}
-              />
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs text-muted">
-              Periodo
-              <select
-                className="field"
-                value={gradePeriod}
-                onChange={(e) => setGradePeriod(e.target.value as SchoolPeriod)}
-              >
-                {SCHOOL_PERIODS.map((p) => (
-                  <option key={p} value={p}>
-                    {SCHOOL_PERIOD_LABELS[p]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className="btn-primary col-span-2 md:col-span-1">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Salva voto
-            </button>
-          </form>
-        )}
-      </section>
     </div>
   );
 }
