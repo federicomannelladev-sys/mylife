@@ -38,6 +38,7 @@ describe('schema IndexedDB', () => {
       'workoutExercises',
       'workoutSets',
       'workouts',
+      'yearGoals',
     ]);
   });
 
