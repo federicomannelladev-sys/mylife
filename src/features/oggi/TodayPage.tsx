@@ -5,7 +5,7 @@ import { db } from '../../db';
 import type { DayTask } from '../../db/nuovi-tipi';
 import { getSetting } from '../../db/settings';
 import { createId } from '../../lib/id';
-import { formatLongDate, formatShortDate, formatWeekdayShort, parseISODate, toISODate } from '../../lib/date';
+import { formatLongDate, formatShortDate, formatWeekdayShort, parseISODateSafe, toISODate } from '../../lib/date';
 import { dayPercent } from '../../lib/stats';
 import { dailyPhrase } from '../../lib/dailyPhrase';
 import { commitmentsForDay, dayRelationLabel, dayStrip, shiftISODate } from '../../lib/dayView';
@@ -17,7 +17,7 @@ export function TodayPage() {
   const now = useMemo(() => new Date(), []);
   const today = toISODate(now);
   const [selectedDate, setSelectedDate] = useState(today);
-  const dateObj = useMemo(() => parseISODate(selectedDate), [selectedDate]);
+  const dateObj = useMemo(() => parseISODateSafe(selectedDate) ?? now, [selectedDate, now]);
 
   const tasks = useLiveQuery(() => db.tasks.where('date').equals(selectedDate).toArray(), [selectedDate]) ?? [];
   const todayTasks = useLiveQuery(() => db.tasks.where('date').equals(today).toArray(), [today]) ?? [];
@@ -115,7 +115,7 @@ export function TodayPage() {
                 key={date}
                 type="button"
                 onClick={() => setSelectedDate(date)}
-                aria-label={formatLongDate(parseISODate(date))}
+                aria-label={formatLongDate(parseISODateSafe(date) ?? dateObj)}
                 aria-pressed={selected}
                 className={cn(
                   'flex h-12 w-10 shrink-0 flex-col items-center justify-center rounded-2xl border text-center transition-all active:scale-95 md:w-11',

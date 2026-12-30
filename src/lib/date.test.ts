@@ -6,7 +6,9 @@ import {
   getGreeting,
   getIsoWeekday,
   getLastNDates,
+  isValidISODate,
   parseISODate,
+  parseISODateSafe,
   toISODate,
 } from './date';
 
@@ -28,6 +30,18 @@ describe('date utilities', () => {
     expect(() => parseISODate('21-12-2026')).toThrow(/non valida/);
     expect(() => parseISODate('2026-02-31')).toThrow(/non valida/);
     expect(() => parseISODate('')).toThrow(/non valida/);
+  });
+
+  it('legge date vuote o malformate senza errori e le tratta come nessuna data', () => {
+    for (const bad of ['', '21-12-2026', '2026-02-31', '2026-13-01', 'boh', null, undefined]) {
+      expect(parseISODateSafe(bad)).toBeNull();
+      expect(isValidISODate(bad)).toBe(false);
+      expect(formatShortDate(bad as string)).toBe('');
+      expect(formatWeekdayShort(bad as string)).toBe('');
+    }
+    expect(parseISODateSafe('2027-01-05')).not.toBeNull();
+    expect(isValidISODate('2027-01-05')).toBe(true);
+    expect(formatLongDate(new Date('data storta'))).toBe('');
   });
 
   it('calcola il giorno della settimana ISO (1 = lunedì, 7 = domenica)', () => {

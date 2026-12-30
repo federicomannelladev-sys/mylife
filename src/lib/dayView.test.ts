@@ -27,6 +27,31 @@ describe('dayView', () => {
     expect(dayRelationLabel('2027-01-02', '2026-12-30')).toBe('SABATO');
   });
 
+  it('non va in errore con date vuote o malformate', () => {
+    expect(shiftISODate('', 1)).toBe('');
+    expect(shiftISODate('non-data', -1)).toBe('non-data');
+    expect(dayRelationLabel('', '2026-12-30')).toBe('');
+    expect(dayRelationLabel('2026-02-31', '2026-12-30')).toBe('');
+    expect(
+      commitmentsForDay(
+        {
+          subjects: [{ id: 's1', name: 'Matematica' }],
+          exams: [
+            { id: 'e1', title: 'Vuota', subjectId: 's1', dueDate: '' },
+            { id: 'e2', title: 'Rotta', subjectId: 's1', dueDate: '2027-02-31' },
+          ],
+          plans: [
+            { id: 'p1', title: 'Senza data' },
+            { id: 'p2', title: 'Vuota', dueDate: '' },
+            { id: 'p3', title: 'Rotta', dueDate: 'domani' },
+          ],
+        },
+        '2027-01-08',
+      ),
+    ).toEqual([]);
+    expect(commitmentsForDay({ exams: [], subjects: [], plans: [] }, '')).toEqual([]);
+  });
+
   it('trova verifiche e scadenze progetto del giorno scelto', () => {
     const items = commitmentsForDay(
       {

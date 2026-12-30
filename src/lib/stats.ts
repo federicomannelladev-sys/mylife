@@ -11,7 +11,7 @@ import type {
 } from '../db/nuovi-tipi';
 import { SCHOOL_PERIODS } from '../db/nuovi-tipi';
 import type { ISODate, Timestamp } from '../db/types';
-import { parseISODate, startOfDay, toISODate } from './date';
+import { isValidISODate, parseISODateSafe, startOfDay, toISODate } from './date';
 
 /** Media aritmetica semplice (nessun peso). Restituisce null se non ci sono voti. */
 export function average(values: number[]): number | null {
@@ -74,17 +74,19 @@ export function formatMedia(value: number | null): string {
   return value.toFixed(2).replace('.', ',');
 }
 
-/** Giorni mancanti da oggi a una data ISO (0 = oggi, negativo = passato). */
-export function daysUntil(date: ISODate, today: Date = new Date()): number {
-  const target = parseISODate(date);
+/** Giorni mancanti da oggi a una data ISO (0 = oggi, negativo = passato). Null se la data non è valida. */
+export function daysUntil(date: ISODate | null | undefined, today: Date = new Date()): number | null {
+  const target = parseISODateSafe(date);
+  if (!target || !(today instanceof Date) || Number.isNaN(today.getTime())) return null;
   const base = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const diffMs = target.getTime() - base.getTime();
   return Math.round(diffMs / 86400000);
 }
 
-/** Testo del conto alla rovescia. */
-export function countdownLabel(date: ISODate, today: Date = new Date()): string {
+/** Testo del conto alla rovescia. "senza data" se la data manca o non è valida. */
+export function countdownLabel(date: ISODate | null | undefined, today: Date = new Date()): string {
   const days = daysUntil(date, today);
+  if (days === null) return 'senza data';
   if (days === 0) return 'oggi';
   if (days === 1) return 'mancano 1 giorno';
   if (days > 1) return `mancano ${days} giorni`;
@@ -92,11 +94,14 @@ export function countdownLabel(date: ISODate, today: Date = new Date()): string 
   return `scaduta da ${Math.abs(days)} giorni`;
 }
 
-/** Prossime verifiche ordinate per data (solo da oggi in avanti). */
+/** Prossime verifiche ordinate per data (solo da oggi in avanti). Le date mancanti o non valide si saltano. */
 export function upcomingExams(exams: Exam[], today: Date = new Date()): Exam[] {
   return exams
-    .filter((e) => daysUntil(e.dueDate, today) >= 0)
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    .filter((e) => {
+      const days = daysUntil(e.dueDate, today);
+      return days !== null && days >= 0;
+    })
+    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
 }
 
 /** Serie di giorni allenati consecutivi che finisce oggi o ieri. */
@@ -183,7 +188,7 @@ function timestampToISODate(timestamp: Timestamp): ISODate {
 export function activityByDay(source: ActivitySource): Map<ISODate, number> {
   const days = new Map<ISODate, number>();
   const add = (date: ISODate, amount = 1) => {
-    if (!date) return;
+    if (!isValidISODate(date)) return;
     days.set(date, (days.get(date) ?? 0) + amount);
   };
   for (const task of source.tasks) if (task.done) add(task.date);

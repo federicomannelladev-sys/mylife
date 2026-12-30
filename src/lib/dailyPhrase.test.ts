@@ -113,4 +113,31 @@ describe('dailyPhrase', () => {
     );
     expect(phrase).toBe("Obiettivo dell'anno: 24 libri letti — 3 su 24 libri.");
   });
+
+  it('non va in errore con date vuote o malformate in verifiche, progetti, allenamenti e diario', () => {
+    const now = new Date(2027, 0, 5, 10);
+    const phrase = dailyPhrase(
+      base(now, {
+        subjects: [{ id: 's1', name: 'Matematica' }],
+        exams: [
+          { title: 'Verifica vuota', subjectId: 's1', dueDate: '' },
+          { title: 'Verifica rotta', subjectId: 's1', dueDate: '2027-02-31' },
+        ],
+        plans: [
+          { title: 'Senza data' },
+          { title: 'Data vuota', dueDate: '' },
+          { title: 'Data storta', dueDate: 'domani' },
+        ],
+        sessions: [{ date: '' }, { date: 'non-data' }],
+        diary: [{ date: '', mood: 3 }, { date: '2027-13-99', mood: 4 }],
+        withoutCounters: [
+          { id: 'c1', name: 'Zuccheri', days: ['', 'non-data'], createdAt: now.toISOString() },
+        ],
+        todayTasks: [{ title: 'Uno', done: false }],
+      }),
+    );
+    expect(typeof phrase).toBe('string');
+    expect(phrase.length).toBeGreaterThan(0);
+    expect(`${phrase}`).not.toContain('non-data');
+  });
 });

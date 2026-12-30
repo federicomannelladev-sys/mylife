@@ -1,10 +1,11 @@
 import type { ISODate } from '../db/types';
 import type { Exam, Plan, Subject } from '../db/nuovi-tipi';
-import { formatLongDate, parseISODate, toISODate } from './date';
+import { formatLongDate, isValidISODate, parseISODateSafe, toISODate } from './date';
 
-/** Sposta una data ISO di `days` giorni (anche negativi). */
+/** Sposta una data ISO di `days` giorni (anche negativi). Se la data non è valida la lascia com'è. */
 export function shiftISODate(date: ISODate, days: number): ISODate {
-  const base = parseISODate(date);
+  const base = parseISODateSafe(date);
+  if (!base) return date;
   return toISODate(new Date(base.getFullYear(), base.getMonth(), base.getDate() + days));
 }
 
@@ -15,10 +16,13 @@ export function dayStrip(selected: ISODate, radius = 3): ISODate[] {
 
 /** Etichetta breve del giorno: "OGGI", "DOMANI", "IERI" o il nome del giorno. */
 export function dayRelationLabel(date: ISODate, today: ISODate): string {
+  if (!isValidISODate(date)) return '';
   if (date === today) return 'OGGI';
   if (date === shiftISODate(today, 1)) return 'DOMANI';
   if (date === shiftISODate(today, -1)) return 'IERI';
-  return formatLongDate(parseISODate(date)).split(' ')[0]!.toUpperCase();
+  const parsed = parseISODateSafe(date);
+  if (!parsed) return '';
+  return formatLongDate(parsed).split(' ')[0]!.toUpperCase();
 }
 
 /** Impegno di un giorno che arriva da un'altra sezione (verifica o scadenza progetto). */
@@ -39,8 +43,9 @@ export interface DayCommitmentSource {
 export function commitmentsForDay(source: DayCommitmentSource, date: ISODate): DayCommitment[] {
   const subjectName = (id: string) => source.subjects.find((s) => s.id === id)?.name;
   const items: DayCommitment[] = [];
+  if (!isValidISODate(date)) return items;
   for (const exam of source.exams) {
-    if (exam.dueDate !== date) continue;
+    if (!isValidISODate(exam.dueDate) || exam.dueDate !== date) continue;
     const subject = subjectName(exam.subjectId);
     items.push({
       id: `exam-${exam.id}`,
@@ -50,7 +55,7 @@ export function commitmentsForDay(source: DayCommitmentSource, date: ISODate): D
     });
   }
   for (const plan of source.plans) {
-    if (plan.dueDate !== date) continue;
+    if (!isValidISODate(plan.dueDate) || plan.dueDate !== date) continue;
     items.push({
       id: `plan-${plan.id}`,
       kind: 'plan',

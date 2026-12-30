@@ -13,7 +13,11 @@ export function YearDots() {
   const diary = useLiveQuery(() => db.diary.toArray(), []) ?? [];
   const withoutSetting = useLiveQuery(() => db.settings.get('senza.counters'), []);
   const withoutDays = Array.isArray(withoutSetting?.value)
-    ? (withoutSetting!.value as { days?: string[] }[]).flatMap((counter) => counter.days ?? [])
+    ? (withoutSetting!.value as { days?: unknown }[]).flatMap((counter) =>
+        Array.isArray(counter?.days)
+          ? counter.days.filter((d): d is string => typeof d === 'string')
+          : [],
+      )
     : [];
 
   const dots = buildYearDots({ tasks, sessions, diary, withoutDays }, YEAR_DOTS_YEAR);

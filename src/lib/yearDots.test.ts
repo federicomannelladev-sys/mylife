@@ -27,6 +27,16 @@ describe('puntini dell\'anno', () => {
     expect(dots.find((d) => d.date === '2027-01-07')?.active).toBe(false);
   });
 
+  it('ignora date vuote o malformate senza andare in errore', () => {
+    const dots = buildYearDots({
+      tasks: [{ date: '', done: true }, { date: '2027-02-31', done: true }],
+      sessions: [{ date: '' }],
+      diary: [{ date: 'non-data' }],
+      withoutDays: ['', 'boh'],
+    });
+    expect(yearDotSummary(dots)).toEqual({ active: 0, total: 365 });
+  });
+
   it('ignora i giorni di altri anni', () => {
     const dots = buildYearDots({
       tasks: [{ date: '2028-01-01', done: true }],

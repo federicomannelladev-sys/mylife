@@ -1,6 +1,6 @@
 import type { DiaryEntry, DayTask, TrainingSession } from '../db/nuovi-tipi';
 import type { ISODate } from '../db/types';
-import { toISODate } from './date';
+import { isValidISODate, toISODate } from './date';
 
 export const YEAR_DOTS_YEAR = 2027;
 
@@ -38,7 +38,7 @@ export function activeDaysOfYear(source: YearDotSource, year: number = YEAR_DOTS
   const prefix = `${year}-`;
   const active = new Set<ISODate>();
   const add = (date: ISODate) => {
-    if (date.startsWith(prefix)) active.add(date);
+    if (isValidISODate(date) && date.startsWith(prefix)) active.add(date);
   };
   for (const task of source.tasks) if (task.done) add(task.date);
   for (const session of source.sessions) add(session.date);

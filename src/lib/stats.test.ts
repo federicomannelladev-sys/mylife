@@ -5,6 +5,7 @@ import {
   activityLevel,
   countdownLabel,
   dayPercent,
+  daysUntil,
   formatMedia,
   generalAverage,
   periodForDate,
@@ -95,6 +96,20 @@ describe('conto alla rovescia', () => {
       { id: 'e3', subjectId: 's1', title: 'C', period: 'pentamestre', dueDate: '2027-01-12', createdAt: now },
     ];
     expect(upcomingExams(exams, today).map((e) => e.id)).toEqual(['e3', 'e2']);
+  });
+
+  it('tratta date vuote o malformate come nessuna data, senza errori', () => {
+    expect(daysUntil('', today)).toBeNull();
+    expect(daysUntil('non-data', today)).toBeNull();
+    expect(daysUntil(undefined, today)).toBeNull();
+    expect(countdownLabel('', today)).toBe('senza data');
+    expect(countdownLabel('2027-02-31', today)).toBe('senza data');
+    const exams: Exam[] = [
+      { id: 'ok', subjectId: 's1', title: 'Ok', period: 'pentamestre', dueDate: '2027-01-15', createdAt: now },
+      { id: 'vuota', subjectId: 's1', title: 'Vuota', period: 'pentamestre', dueDate: '', createdAt: now },
+      { id: 'rotta', subjectId: 's1', title: 'Rotta', period: 'pentamestre', dueDate: '12/01/2027', createdAt: now },
+    ];
+    expect(upcomingExams(exams, today).map((e) => e.id)).toEqual(['ok']);
   });
 });
 

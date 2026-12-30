@@ -1,5 +1,5 @@
 import type { ISODate } from '../db/types';
-import { getIsoWeekday, toISODate } from './date';
+import { getIsoWeekday, parseISODateSafe, toISODate } from './date';
 
 /** Risultato della lettura di una frase scritta in libertà. */
 export interface QuickParseResult {
@@ -140,7 +140,8 @@ export function quickDayLabel(date: ISODate, today: Date = new Date()): string {
   const tomorrowIso = toISODate(addDays(today, 1));
   if (date === todayIso) return 'oggi';
   if (date === tomorrowIso) return 'domani';
-  const parsed = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+  const parsed = parseISODateSafe(date);
+  if (!parsed) return '';
   const formatted = new Intl.DateTimeFormat('it-IT', {
     weekday: 'long',
     day: 'numeric',
@@ -154,6 +155,7 @@ export function quickDayLabel(date: ISODate, today: Date = new Date()): string {
 /** Frase di conferma mostrata dopo l'aggiunta. */
 export function quickAddMessage(result: QuickParseResult, today: Date = new Date()): string {
   const day = quickDayLabel(result.date, today);
+  if (!day) return `Aggiunto: ${result.title}`;
   const when = result.time ? `${day} alle ${result.time}` : `${day}, senza ora`;
   return `Aggiunto: ${result.title} · ${when}`;
 }

@@ -33,7 +33,7 @@ export function DiaryPage() {
     }
   }, [date, existing?.id]);
 
-  const sorted = [...entries].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = [...entries].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
   const avgEnergy = averageEnergy(entries);
 
   const save = async (e: React.FormEvent) => {

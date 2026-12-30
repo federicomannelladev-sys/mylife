@@ -47,6 +47,42 @@ describe('Oggi — giorni futuri', () => {
     });
   });
 
+  it('si apre con date vuote o malformate nei dati salvati e non li modifica', async () => {
+    const today = toISODate(new Date());
+    const nowIso = new Date().toISOString();
+    await db.tasks.put({ id: 'ok', date: today, title: 'Task di oggi', done: false, createdAt: nowIso });
+    await db.tasks.put({ id: 'vuoto', date: '', title: 'Task senza data', done: false, createdAt: nowIso });
+    await db.tasks.put({ id: 'rotto', date: '2027-02-31', title: 'Task data storta', done: false, createdAt: nowIso });
+    await db.subjects.put({ id: 's1', name: 'Filosofia', color: '#a78bfa', createdAt: nowIso });
+    await db.exams.put({ id: 'e-vuota', subjectId: 's1', title: 'Verifica senza data', period: 'pentamestre', dueDate: '', createdAt: nowIso });
+    await db.exams.put({ id: 'e-rotta', subjectId: 's1', title: 'Verifica rotta', period: 'pentamestre', dueDate: '2027-13-40', createdAt: nowIso });
+    await db.plans.put({ id: 'p-vuoto', title: 'Progetto senza data', progress: 0, dueDate: '', createdAt: nowIso, updatedAt: nowIso });
+    await db.plans.put({ id: 'p-rotto', title: 'Progetto rotto', progress: 0, dueDate: 'prima o poi', createdAt: nowIso, updatedAt: nowIso });
+    await db.sessions.put({ id: 's-vuota', date: '', kind: 'Palestra', durationMin: 60, createdAt: nowIso });
+    await db.diary.put({ id: 'd-vuota', date: '', text: 'Senza giorno', mood: 3, energy: 50, createdAt: nowIso, updatedAt: nowIso });
+
+    renderApp('/oggi');
+
+    expect(await screen.findByRole('heading', { name: formatLongDate(new Date()) })).toBeInTheDocument();
+    expect(await screen.findByText('Task di oggi')).toBeInTheDocument();
+    expect(screen.queryByText(/Qualcosa è andato storto/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Task senza data')).not.toBeInTheDocument();
+    expect(screen.getByText(/“.+”/)).toBeInTheDocument();
+
+    // Le frecce funzionano anche con questi dati.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Giorno successivo' }));
+    expect(screen.getByText('DOMANI')).toBeInTheDocument();
+
+    // I dati salvati restano com'erano, date vuote comprese.
+    expect((await db.tasks.get('vuoto'))?.date).toBe('');
+    expect((await db.tasks.get('rotto'))?.date).toBe('2027-02-31');
+    expect((await db.exams.get('e-vuota'))?.dueDate).toBe('');
+    expect((await db.plans.get('p-vuoto'))?.dueDate).toBe('');
+    expect((await db.sessions.get('s-vuota'))?.date).toBe('');
+    expect((await db.diary.get('d-vuota'))?.date).toBe('');
+  });
+
   it('torna a oggi con un tocco', async () => {
     const user = userEvent.setup();
     renderApp('/oggi');

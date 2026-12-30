@@ -2,7 +2,7 @@ import type { DiaryEntry, DayTask, Exam, Plan, Subject, TrainingSession } from '
 import { MONTH_NAMES, type YearGoal } from '../db/obiettivi-2027';
 import { daysUntil, MOOD_LABELS, workoutStreak } from './stats';
 import { withoutStreak, type WithoutCounter } from './withoutDays';
-import { toISODate } from './date';
+import { isValidISODate, toISODate } from './date';
 
 /** Dati locali usati per scegliere la frase del giorno. */
 export interface DailyPhraseSource {
@@ -77,7 +77,7 @@ export function dailyPhrase(source: DailyPhraseSource): string {
   const deadlines: { days: number; text: string }[] = [];
   for (const exam of source.exams) {
     const days = daysUntil(exam.dueDate, now);
-    if (days < 0 || days > 7) continue;
+    if (days === null || days < 0 || days > 7) continue;
     const subject = source.subjects.find((s) => s.id === exam.subjectId)?.name;
     const name = shortTitle(examName(exam, subject));
     const text =
@@ -89,8 +89,8 @@ export function dailyPhrase(source: DailyPhraseSource): string {
     deadlines.push({ days, text });
   }
   for (const plan of source.plans) {
-    const days = daysUntil(plan.dueDate ?? '', now);
-    if (days < 0 || days > 7) continue;
+    const days = daysUntil(plan.dueDate, now);
+    if (days === null || days < 0 || days > 7) continue;
     deadlines.push({
       days,
       text: `${shortTitle(plan.title)} scade ${whenLabel(days)}: controlla a che punto sei.`,
@@ -110,10 +110,15 @@ export function dailyPhrase(source: DailyPhraseSource): string {
         ? `Allenamento di oggi fatto. Serie: ${streak} ${plural(streak, 'giorno', 'giorni')} di fila.`
         : `Serie di allenamento: ${streak} ${plural(streak, 'giorno', 'giorni')} di fila. Oggi tocca.`,
     });
-  } else if (source.sessions.length > 0) {
-    const latest = [...source.sessions].map((s) => s.date).sort().pop()!;
-    const gap = -daysUntil(latest, now);
-    if (gap >= 4 && gap <= 14) {
+  } else {
+    const latest = source.sessions
+      .map((s) => s.date)
+      .filter(isValidISODate)
+      .sort()
+      .pop();
+    const since = latest ? daysUntil(latest, now) : null;
+    const gap = since === null ? null : -since;
+    if (gap !== null && gap >= 4 && gap <= 14) {
       candidates.push({
         text: `Ultimo allenamento ${gap} giorni fa: oggi si riparte.`,
       });
@@ -176,10 +181,15 @@ export function dailyPhrase(source: DailyPhraseSource): string {
   const todayDiary = source.diary.find((e) => e.date === today);
   if (todayDiary) {
     candidates.push({ text: `Diario di oggi scritto: ${MOOD_LABELS[todayDiary.mood] ?? 'voce salvata'}.` });
-  } else if (source.diary.length > 0) {
-    const latest = [...source.diary].map((e) => e.date).sort().pop()!;
-    const gap = -daysUntil(latest, now);
-    if (gap >= 2) {
+  } else {
+    const latest = source.diary
+      .map((e) => e.date)
+      .filter(isValidISODate)
+      .sort()
+      .pop();
+    const since = latest ? daysUntil(latest, now) : null;
+    const gap = since === null ? null : -since;
+    if (gap !== null && gap >= 2) {
       candidates.push({ text: `Diario: ultima voce ${gap} giorni fa.` });
     }
   }

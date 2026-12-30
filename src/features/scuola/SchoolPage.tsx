@@ -129,10 +129,10 @@ export function SchoolPage() {
   const averages = subjectAverages(periodGrades);
   const media = generalAverage(periodGrades);
   const recentGrades = [...periodGrades]
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
     .slice(0, 5);
   const trend = [...periodGrades]
-    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
+    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))
     .map((g) => ({ date: g.date, value: g.value }));
   const nextExams = upcomingExams(
     exams.filter((e) => periodOfExam(e) === selectedPeriod),

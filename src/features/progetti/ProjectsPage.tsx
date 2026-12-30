@@ -24,7 +24,7 @@ export function ProjectsPage() {
     if (!b.dueDate) return -1;
     return a.dueDate.localeCompare(b.dueDate);
   });
-  const deadlines = sorted.filter((p) => p.dueDate).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+  const deadlines = sorted.filter((p) => p.dueDate).sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
 
   const addPlan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,18 +178,18 @@ export function ProjectsPage() {
           <ul className="mt-4 space-y-2.5">
             {deadlines.length === 0 && <li className="py-3 text-center text-sm text-muted">Nessuna scadenza impostata.</li>}
             {deadlines.map((plan) => {
-              const days = daysUntil(plan.dueDate!, today);
-              const overdue = days < 0;
+              const days = daysUntil(plan.dueDate, today);
+              const overdue = days !== null && days < 0;
               return (
                 <li key={plan.id} className="rounded-xl bg-white/[0.04] px-3.5 py-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-sm font-medium text-white">{plan.title}</span>
-                    <span className={`text-xs ${overdue ? 'text-rose-300' : days <= 3 ? 'text-amber-300' : 'text-muted'}`}>
-                      {countdownLabel(plan.dueDate!, today)}
+                    <span className={`text-xs ${overdue ? 'text-rose-300' : days !== null && days <= 3 ? 'text-amber-300' : 'text-muted'}`}>
+                      {countdownLabel(plan.dueDate, today)}
                     </span>
                   </div>
                   <div className="mt-1 text-xs text-muted">
-                    {formatShortDate(plan.dueDate!)} · {plan.progress}% fatto
+                    {formatShortDate(plan.dueDate)} · {plan.progress}% fatto
                   </div>
                 </li>
               );
