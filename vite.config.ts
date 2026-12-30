@@ -1,6 +1,21 @@
+import { copyFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+
+// GitHub Pages non conosce i percorsi interni dell'app: copia index.html in 404.html
+// così un link diretto come /mylife/oggi apre comunque l'app.
+function spa404Fallback() {
+  return {
+    name: 'spa-404-fallback',
+    apply: 'build' as const,
+    closeBundle() {
+      const outDir = resolve('dist');
+      copyFileSync(resolve(outDir, 'index.html'), resolve(outDir, '404.html'));
+    },
+  };
+}
 
 // Base path configurabile: su GitHub Pages il sito vive in /mylife/.
 const base = process.env.VITE_BASE_PATH || (process.env.GITHUB_ACTIONS ? '/mylife/' : '/');
@@ -9,6 +24,7 @@ export default defineConfig({
   base,
   plugins: [
     react(),
+    spa404Fallback(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'script',
