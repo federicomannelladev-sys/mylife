@@ -100,7 +100,7 @@ export function upcomingExams(exams: Exam[], today: Date = new Date()): Exam[] {
 }
 
 /** Serie di giorni allenati consecutivi che finisce oggi o ieri. */
-export function workoutStreak(sessions: TrainingSession[], today: Date = new Date()): number {
+export function workoutStreak(sessions: Pick<TrainingSession, 'date'>[], today: Date = new Date()): number {
   const dates = new Set(sessions.map((s) => s.date));
   let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   // Se oggi non c'è ancora un allenamento, la serie può partire da ieri.
