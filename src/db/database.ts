@@ -19,6 +19,7 @@ import type {
   Exam,
   Grade,
   Plan,
+  StudySession,
   Subject,
   Target,
   TrainingSession,
@@ -62,6 +63,7 @@ export class MyLifeDatabase extends Dexie {
   diary!: Table<DiaryEntry, string>;
   tasks!: Table<DayTask, string>;
   yearGoals!: Table<YearGoal, string>;
+  studySessions!: Table<StudySession, string>;
 
   constructor(name: string = DB_NAME) {
     super(name);
@@ -130,6 +132,9 @@ export class MyLifeDatabase extends Dexie {
           }
         }
       });
+    this.version(8).stores({
+      studySessions: 'id, date, subjectId, createdAt',
+    });
   }
 }
 

@@ -8,13 +8,92 @@
     --c-bg: 10 7 20;
     --c-surface: 22 16 40;
     --c-elevated: 30 22 54;
+    --c-card: 18 13 38;
     --c-ink: 245 243 255;
     --c-muted: 166 158 196;
     --c-line: 70 58 110;
+    --c-white: 255 255 255;
     --c-accent: 167 139 250;
     --c-accent-ink: 12 8 24;
     --c-accent-soft: 46 32 84;
     --c-danger: 251 113 133;
+    --brand-1: 139 92 246;
+    --brand-2: 99 102 241;
+    --brand-3: 236 72 153;
+    --sky-top: #1d1238;
+    --sky-mid: #140e2c;
+    --sky-low: #090618;
+    --sky-glow: 236 72 153;
+    --sky-glow-2: 139 92 246;
+    --mountain-far: #241a4a;
+    --mountain-mid: #1a1238;
+    --mountain-near: #0f0b22;
+  }
+
+  html[data-theme='light'] {
+    color-scheme: light;
+    --c-bg: 246 243 255;
+    --c-surface: 255 255 255;
+    --c-elevated: 238 233 255;
+    --c-card: 255 255 255;
+    --c-ink: 28 20 56;
+    --c-muted: 104 96 140;
+    --c-line: 208 198 238;
+    --c-white: 30 20 60;
+    --c-accent-ink: 255 255 255;
+    --c-accent-soft: 232 224 255;
+    --sky-top: #e9ddff;
+    --sky-mid: #f3ecff;
+    --sky-low: #faf7ff;
+    --sky-glow: 255 196 224;
+    --sky-glow-2: 196 181 253;
+    --mountain-far: #d7c9f7;
+    --mountain-mid: #c3b0f0;
+    --mountain-near: #a891e6;
+  }
+
+  html[data-bg='notte'] {
+    --sky-top: #0d1230;
+    --sky-mid: #080a1c;
+    --sky-low: #04040c;
+    --sky-glow: 79 70 229;
+    --sky-glow-2: 56 189 248;
+    --mountain-far: #161d45;
+    --mountain-mid: #0e1433;
+    --mountain-near: #070a1c;
+  }
+
+  html[data-bg='aurora'] {
+    --sky-top: #0c2436;
+    --sky-mid: #0a1526;
+    --sky-low: #050912;
+    --sky-glow: 45 212 191;
+    --sky-glow-2: 139 92 246;
+    --mountain-far: #123244;
+    --mountain-mid: #0d2433;
+    --mountain-near: #071420;
+  }
+
+  html[data-theme='light'][data-bg='notte'] {
+    --sky-top: #dbe4ff;
+    --sky-mid: #eef2ff;
+    --sky-low: #f8faff;
+    --sky-glow: 165 180 252;
+    --sky-glow-2: 125 211 252;
+    --mountain-far: #b9c6f0;
+    --mountain-mid: #a2b2e6;
+    --mountain-near: #8697d6;
+  }
+
+  html[data-theme='light'][data-bg='aurora'] {
+    --sky-top: #d3f5ef;
+    --sky-mid: #ecfbf8;
+    --sky-low: #f7fffd;
+    --sky-glow: 153 246 228;
+    --sky-glow-2: 196 181 253;
+    --mountain-far: #b3e6dc;
+    --mountain-mid: #9bd9cd;
+    --mountain-near: #7fc4b6;
   }
 
   html {
@@ -26,23 +105,7 @@
     @apply min-h-dvh bg-bg font-sans text-ink antialiased;
     text-rendering: optimizeLegibility;
     overscroll-behavior-y: none;
-    background-color: #08061a;
-    background-image:
-      radial-gradient(1100px 620px at 12% -10%, rgb(124 58 237 / 0.28), transparent 60%),
-      radial-gradient(900px 600px at 92% 8%, rgb(34 211 238 / 0.12), transparent 62%),
-      radial-gradient(1000px 700px at 50% 110%, rgb(168 85 247 / 0.2), transparent 65%);
-    background-attachment: fixed;
-  }
-
-  /* Grana leggera sopra lo sfondo. */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.06;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-color: rgb(var(--c-bg));
   }
 
   #root {
@@ -51,7 +114,7 @@
   }
 
   ::selection {
-    background: rgb(167 139 250 / 0.35);
+    background: rgb(var(--c-accent) / 0.35);
   }
 
   :focus-visible {
@@ -59,36 +122,55 @@
   }
 
   input[type='range'] {
-    accent-color: #a78bfa;
+    accent-color: rgb(var(--brand-1));
   }
 }
 
 @layer components {
-  .glass {
-    @apply rounded-3xl border border-white/10 bg-white/[0.035] shadow-glass backdrop-blur-xl;
+  /* Card scura arrotondata con bordo sottile e bagliore viola tenue. */
+  .glass,
+  .card {
+    @apply rounded-3xl border border-white/10 backdrop-blur-xl;
+    background: rgb(var(--c-card) / 0.82);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.06),
+      0 0 0 1px rgb(var(--c-accent) / 0.08),
+      0 24px 60px -34px rgb(var(--c-accent) / 0.55);
   }
 
   .glass-glow {
     box-shadow:
       inset 0 1px 0 0 rgb(255 255 255 / 0.08),
-      0 0 0 1px rgb(167 139 250 / 0.12),
-      0 24px 60px -30px rgb(124 58 237 / 0.55);
+      0 0 0 1px rgb(var(--c-accent) / 0.18),
+      0 0 36px -12px rgb(var(--c-accent) / 0.45),
+      0 24px 60px -30px rgb(var(--c-accent) / 0.5);
   }
 
   .label {
-    @apply text-[11px] font-semibold uppercase tracking-[0.22em] text-muted;
+    @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-muted;
   }
 
   .serif {
-    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .brand-gradient {
+    background-image: linear-gradient(135deg, rgb(var(--brand-1)), rgb(var(--brand-2)));
+  }
+
+  .brand-text {
+    color: rgb(var(--brand-1));
   }
 
   .btn-primary {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 py-2.5 text-sm font-semibold text-white shadow-glow transition-all duration-200 hover:brightness-110 active:scale-[0.97];
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-semibold text-white shadow-glow transition-all duration-200 hover:brightness-110 active:scale-[0.97];
+    background-image: linear-gradient(135deg, rgb(var(--brand-1)), rgb(var(--brand-2)));
   }
 
   .btn-ghost {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-ink transition-all duration-200 hover:border-white/25 hover:bg-white/10 active:scale-[0.97];
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-ink transition-all duration-200 hover:border-white/25 hover:bg-white/10 active:scale-[0.97];
   }
 
   .field {
@@ -110,11 +192,17 @@
 
 @layer utilities {
   .text-glow {
-    text-shadow: 0 0 24px rgb(167 139 250 / 0.55);
+    text-shadow: 0 0 24px rgb(var(--c-accent) / 0.55);
   }
 
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    letter-spacing: -0.03em;
   }
 }
 

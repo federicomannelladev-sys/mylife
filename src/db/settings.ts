@@ -6,7 +6,9 @@ export type SettingKey =
   | 'profile.displayName'
   | 'preferences.weekStartsOn'
   | 'yearGoals.seeded'
-  | 'senza.counters';
+  | 'senza.counters'
+  | 'study.dailyGoalMinutes'
+  | 'fitness.goals';
 
 export async function getSetting<T>(key: SettingKey): Promise<T | undefined> {
   const row = await db.settings.get(key);

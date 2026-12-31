@@ -62,6 +62,14 @@ export interface Habit {
   completedDates: ISODate[];
   /** Motivi di skip per giorno. */
   skipReasons: Record<ISODate, SkipReason>;
+  /** Punti assegnati a ogni completamento (predefinito 12). */
+  points?: number;
+  /** Se presente, l'abitudine va fatta N volte a settimana (regola flessibile). */
+  perWeek?: number;
+  /** Colore dell'icona nell'interfaccia. */
+  color?: string;
+  /** Chiave icona (per ora solo decorativa). */
+  icon?: string;
 }
 
 /** Voce del registro giornaliero.
@@ -258,4 +266,6 @@ export interface LearningItem {
   completedAt?: string;
   createdAt: string;
   updatedAt: string;
+  color?: string;
+  category?: string;
 }

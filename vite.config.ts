@@ -31,18 +31,18 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/*.png'],
       manifest: {
         id: '.',
-        name: 'MYLIFE · 2027',
+        name: 'MyLIFE',
         short_name: 'MYLIFE',
         description:
-          'Anello personale per scuola, fitness, obiettivi, progetti e diario. Funziona offline, i dati restano sul PC.',
+          'App personale per abitudini, fitness, scuola, apprendimento, progetti e analisi. Funziona offline, i dati restano sul dispositivo.',
         lang: 'it',
         dir: 'ltr',
         start_url: '.',
         scope: '.',
         display: 'standalone',
         orientation: 'any',
-        theme_color: '#08061a',
-        background_color: '#08061a',
+        theme_color: '#140e2c',
+        background_color: '#140e2c',
         categories: ['productivity', 'health', 'education', 'lifestyle'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

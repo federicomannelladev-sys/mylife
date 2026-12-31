@@ -17,10 +17,12 @@ import type {
   Exam,
   Grade,
   Plan,
+  StudySession,
   Subject,
   Target,
   TrainingSession,
 } from '../db/nuovi-tipi';
+import type { YearGoal } from '../db/obiettivi-2027';
 import { normalizePeriod } from './stats';
 
 /** Versione del formato di esportazione. */
@@ -46,6 +48,8 @@ export interface BackupData {
   plans?: Plan[];
   diary?: DiaryEntry[];
   tasks?: DayTask[];
+  yearGoals?: YearGoal[];
+  studySessions?: StudySession[];
 }
 
 export interface BackupFile {
@@ -73,6 +77,8 @@ export interface BackupSummary {
   plans: number;
   diary: number;
   tasks: number;
+  yearGoals: number;
+  studySessions: number;
   totalRecords: number;
 }
 
@@ -98,6 +104,8 @@ const NEW_KEYS: (keyof BackupData)[] = [
   'plans',
   'diary',
   'tasks',
+  'yearGoals',
+  'studySessions',
 ];
 
 /** Esporta tutte le tabelle del database in un oggetto BackupFile. */
@@ -121,6 +129,8 @@ export async function exportDatabase(): Promise<BackupFile> {
     plans,
     diary,
     tasks,
+    yearGoals,
+    studySessions,
   ] = await Promise.all([
     db.settings.toArray(),
     db.habits.toArray(),
@@ -140,6 +150,8 @@ export async function exportDatabase(): Promise<BackupFile> {
     db.plans.toArray(),
     db.diary.toArray(),
     db.tasks.toArray(),
+    db.yearGoals.toArray(),
+    db.studySessions.toArray(),
   ]);
 
   return {
@@ -164,6 +176,8 @@ export async function exportDatabase(): Promise<BackupFile> {
       plans,
       diary,
       tasks,
+      yearGoals,
+      studySessions,
     },
   };
 }
@@ -234,6 +248,8 @@ export function validateBackup(raw: unknown): BackupFile {
       plans: (data.plans as Plan[] | undefined) ?? [],
       diary: (data.diary as DiaryEntry[] | undefined) ?? [],
       tasks: (data.tasks as DayTask[] | undefined) ?? [],
+      yearGoals: (data.yearGoals as YearGoal[] | undefined) ?? [],
+      studySessions: (data.studySessions as StudySession[] | undefined) ?? [],
     },
   };
 }
@@ -260,6 +276,8 @@ export function summarizeBackup(backup: BackupFile): BackupSummary {
     plans: (d.plans ?? []).length,
     diary: (d.diary ?? []).length,
     tasks: (d.tasks ?? []).length,
+    yearGoals: (d.yearGoals ?? []).length,
+    studySessions: (d.studySessions ?? []).length,
   };
   return {
     ...counts,
@@ -289,6 +307,8 @@ export async function importDatabase(backup: BackupFile): Promise<void> {
     db.plans,
     db.diary,
     db.tasks,
+    db.yearGoals,
+    db.studySessions,
   ];
 
   await db.transaction('rw', tables, async () => {
@@ -322,6 +342,8 @@ export async function importDatabase(backup: BackupFile): Promise<void> {
     await put(db.plans, d.plans ?? []);
     await put(db.diary, d.diary ?? []);
     await put(db.tasks, d.tasks ?? []);
+    await put(db.yearGoals, d.yearGoals ?? []);
+    await put(db.studySessions, d.studySessions ?? []);
   });
 }
 

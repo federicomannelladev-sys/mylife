@@ -33,6 +33,7 @@ describe('schema IndexedDB', () => {
       'school',
       'sessions',
       'settings',
+      'studySessions',
       'subjects',
       'targets',
       'tasks',

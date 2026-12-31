@@ -2,12 +2,16 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   BookHeart,
+  BookOpen,
+  BrainCircuit,
   CalendarCheck,
-  Database,
   Dumbbell,
   FolderKanban,
   GraduationCap,
+  Home,
   Menu,
+  Repeat,
+  Settings,
   Target,
   X,
   type LucideIcon,
@@ -20,23 +24,26 @@ interface MobileItem {
   icon: LucideIcon;
 }
 
-/** Voci essenziali della barra in basso (solo telefono). */
+/** Voci principali della barra in basso (solo telefono). */
 const PRIMARY: MobileItem[] = [
-  { label: 'Oggi', path: '/oggi', icon: CalendarCheck },
-  { label: 'Scuola', path: '/scuola', icon: GraduationCap },
+  { label: 'Home', path: '/', icon: Home },
+  { label: 'Abitudini', path: '/abitudini', icon: Repeat },
   { label: 'Fitness', path: '/fitness', icon: Dumbbell },
-  { label: 'Diario', path: '/diario', icon: BookHeart },
+  { label: 'Scuola', path: '/scuola', icon: GraduationCap },
 ];
 
 /** Sezioni secondarie, reachable dal pannello "Altro". */
 const SECONDARY: MobileItem[] = [
-  { label: 'Anello', path: '/', icon: Target },
-  { label: 'Obiettivi', path: '/obiettivi', icon: Target },
+  { label: 'Apprendimento', path: '/apprendimento', icon: BookOpen },
   { label: 'Progetti', path: '/progetti', icon: FolderKanban },
-  { label: 'Backup', path: '/impostazioni', icon: Database },
+  { label: 'AI Analyst', path: '/ai-analyst', icon: BrainCircuit },
+  { label: 'Oggi', path: '/oggi', icon: CalendarCheck },
+  { label: 'Obiettivi', path: '/obiettivi', icon: Target },
+  { label: 'Diario', path: '/diario', icon: BookHeart },
+  { label: 'Impostazioni', path: '/impostazioni', icon: Settings },
 ];
 
-/** Barra di navigazione inferiore, visibile solo sotto 800 px. */
+/** Barra di navigazione inferiore, visibile solo sotto 1024 px. */
 export function BottomNav() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -59,7 +66,7 @@ export function BottomNav() {
     <>
       <nav
         aria-label="Navigazione telefono"
-        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0b0820]/90 backdrop-blur-xl md:hidden"
+        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[rgb(var(--c-card)/0.92)] backdrop-blur-xl lg:hidden"
       >
         <ul className="grid grid-cols-5 px-1.5 pb-1 pt-1.5">
           {PRIMARY.map((item) => {
@@ -68,17 +75,18 @@ export function BottomNav() {
               <li key={item.path}>
                 <NavLink
                   to={item.path}
+                  end={item.path === '/'}
                   className={({ isActive }) =>
                     cn(
                       'flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors',
-                      isActive ? 'text-cyan-300' : 'text-muted hover:text-ink',
+                      isActive ? 'brand-text' : 'text-muted hover:text-ink',
                     )
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      <span className={cn('flex h-7 w-11 items-center justify-center rounded-full', isActive && 'bg-cyan-400/15')}>
-                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      <span className={cn('flex h-7 w-11 items-center justify-center rounded-full', isActive && 'brand-gradient text-white')}>
+                        <Icon className="h-[18px] w-[18px]" fill={isActive ? 'currentColor' : 'none'} strokeWidth={isActive ? 1.6 : 2} aria-hidden="true" />
                       </span>
                       <span>{item.label}</span>
                     </>
@@ -95,11 +103,11 @@ export function BottomNav() {
               aria-expanded={open}
               className={cn(
                 'flex min-h-[56px] w-full flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors',
-                isSecondary ? 'text-cyan-300' : 'text-muted',
+                isSecondary ? 'brand-text' : 'text-muted',
               )}
             >
-              <span className={cn('flex h-7 w-11 items-center justify-center rounded-full', isSecondary && 'bg-cyan-400/15')}>
-                <Menu className="h-5 w-5" aria-hidden="true" />
+              <span className={cn('flex h-7 w-11 items-center justify-center rounded-full', isSecondary && 'brand-gradient text-white')}>
+                <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
               </span>
               <span>Altro</span>
             </button>
@@ -108,14 +116,14 @@ export function BottomNav() {
       </nav>
 
       {open && (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Altre sezioni">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Altre sezioni">
           <button
             type="button"
             aria-label="Chiudi menu"
             onClick={() => setOpen(false)}
             className="absolute inset-0 animate-fade-in bg-black/60"
           />
-          <div className="pb-safe absolute inset-x-0 bottom-0 animate-sheet-up rounded-t-3xl border-t border-white/10 bg-[#120d26] p-4">
+          <div className="pb-safe absolute inset-x-0 bottom-0 animate-sheet-up rounded-t-3xl border-t border-white/10 bg-[rgb(var(--c-card))] p-4">
             <div className="flex items-center justify-between px-2 pb-2">
               <p className="label">Altre sezioni</p>
               <button
@@ -127,7 +135,7 @@ export function BottomNav() {
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <ul className="space-y-1.5">
+            <ul className="grid grid-cols-2 gap-1.5">
               {SECONDARY.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -137,12 +145,12 @@ export function BottomNav() {
                       onClick={() => setOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex min-h-[52px] items-center gap-3 rounded-2xl px-4 text-[15px] font-medium transition-colors',
-                          isActive ? 'bg-cyan-400/15 text-cyan-200' : 'bg-white/[0.04] text-white hover:bg-white/10',
+                          'flex min-h-[52px] items-center gap-3 rounded-2xl px-4 text-[14px] font-medium transition-colors',
+                          isActive ? 'brand-gradient text-white' : 'bg-white/[0.04] text-white hover:bg-white/10',
                         )
                       }
                     >
-                      <Icon className="h-5 w-5" aria-hidden="true" />
+                      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                       {item.label}
                     </NavLink>
                   </li>

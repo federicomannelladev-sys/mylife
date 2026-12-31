@@ -10,30 +10,32 @@ beforeEach(async () => {
 });
 
 describe('Rotte principali', () => {
-  it('la home mostra il titolo "Il tuo anno" e l\'anello con Oggi', async () => {
+  it('la home saluta Fede e mostra le card e le sezioni principali', async () => {
     renderApp('/');
-    expect(await screen.findByRole('heading', { level: 1, name: /Il tuo anno/ })).toBeInTheDocument();
-    expect(screen.getByText('MYLIFE · 2027')).toBeInTheDocument();
-    expect(screen.getAllByText('Oggi').length).toBeGreaterThan(0);
-    for (const label of ['SCUOLA', 'FITNESS', 'OBIETTIVI', 'PROGETTI', 'DIARIO']) {
-      expect(screen.getByText(label)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ciao Fede!' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Navigazione principale' });
+    for (const label of ['Home', 'Abitudini', 'Fitness', 'Scuola', 'Apprendimento', 'Progetti', 'AI Analyst']) {
+      expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument();
     }
   });
 
-  it('cliccando uno spicchio si apre la sezione Scuola', async () => {
+  it('cliccando Abitudini nella sidebar si apre la sezione', async () => {
     const user = userEvent.setup();
     renderApp('/');
-    await user.click(screen.getByRole('link', { name: 'Apri SCUOLA' }));
-    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.getByText('media generale')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Navigazione principale' });
+    await user.click(within(nav).getByRole('link', { name: 'Abitudini' }));
+    expect(await screen.findByText('Le tue abitudini')).toBeInTheDocument();
   });
 
   it.each([
     ['/oggi', 'Task del giorno'],
     ['/scuola', 'Materie'],
     ['/fitness', 'Ultimi allenamenti'],
-    ['/obiettivi', 'I tuoi obiettivi'],
+    ['/abitudini', 'Le tue abitudini'],
+    ['/apprendimento', 'Corsi e libri'],
     ['/progetti', 'Elenco scadenze'],
+    ['/ai-analyst', 'Analisi settimanale'],
+    ['/obiettivi', 'I tuoi obiettivi'],
     ['/diario', 'Il tuo diario'],
     ['/impostazioni', 'I tuoi dati'],
   ])('la rotta %s mostra la sezione', async (path, text) => {
@@ -43,11 +45,6 @@ describe('Rotte principali', () => {
 
   it('un indirizzo sconosciuto mostra la pagina 404', async () => {
     renderApp('/non-esiste');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pagina non trovata' })).toBeInTheDocument();
-  });
-
-  it('la sezione Habit non esiste più', async () => {
-    renderApp('/habits');
     expect(await screen.findByRole('heading', { level: 1, name: 'Pagina non trovata' })).toBeInTheDocument();
   });
 });
@@ -77,12 +74,12 @@ describe('Flusso Oggi', () => {
 });
 
 describe('Navigazione', () => {
-  it('l\'header permette di passare tra le sezioni', async () => {
+  it('la sidebar permette di passare tra le sezioni', async () => {
     const user = userEvent.setup();
     renderApp('/');
     const nav = screen.getByRole('navigation', { name: 'Navigazione principale' });
-    await user.click(within(nav).getByRole('link', { name: 'Diario' }));
-    expect(await screen.findByText('Il tuo diario')).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Diario' })).toHaveClass('bg-white/10');
+    await user.click(within(nav).getByRole('link', { name: 'Apprendimento' }));
+    expect(await screen.findByText('Corsi e libri')).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Apprendimento' })).toHaveClass('bg-white/10');
   });
 });

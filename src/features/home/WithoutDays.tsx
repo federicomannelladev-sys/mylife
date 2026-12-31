@@ -66,7 +66,7 @@ export function WithoutDays() {
 
   return (
     <section
-      className="glass mt-6 w-full max-w-[520px] animate-fade-in p-4 md:mt-8 md:p-5"
+      className="card w-full animate-fade-in p-4 md:p-5"
       style={{ animationDelay: '520ms' }}
       aria-label="Giorni senza"
     >

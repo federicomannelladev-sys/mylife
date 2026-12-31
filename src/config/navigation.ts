@@ -1,14 +1,15 @@
 import {
-  BookHeart,
-  CalendarCheck,
+  BookOpen,
+  BrainCircuit,
   Dumbbell,
   FolderKanban,
   GraduationCap,
-  Target,
+  Home,
+  Repeat,
   type LucideIcon,
 } from 'lucide-react';
 
-export type SectionId = 'oggi' | 'scuola' | 'fitness' | 'obiettivi' | 'progetti' | 'diario';
+export type SectionId = 'home' | 'abitudini' | 'fitness' | 'scuola' | 'apprendimento' | 'progetti' | 'ai';
 
 export interface SectionConfig {
   id: SectionId;
@@ -18,11 +19,13 @@ export interface SectionConfig {
   accent: string;
 }
 
+/** Voci della sidebar desktop. */
 export const SECTIONS: readonly SectionConfig[] = [
-  { id: 'oggi', label: 'Oggi', path: '/oggi', icon: CalendarCheck, accent: '#22d3ee' },
-  { id: 'scuola', label: 'Scuola', path: '/scuola', icon: GraduationCap, accent: '#a78bfa' },
-  { id: 'fitness', label: 'Fitness', path: '/fitness', icon: Dumbbell, accent: '#22d3ee' },
-  { id: 'obiettivi', label: 'Obiettivi', path: '/obiettivi', icon: Target, accent: '#f472b6' },
-  { id: 'progetti', label: 'Progetti', path: '/progetti', icon: FolderKanban, accent: '#34d399' },
-  { id: 'diario', label: 'Diario', path: '/diario', icon: BookHeart, accent: '#f472b6' },
+  { id: 'home', label: 'Home', path: '/', icon: Home, accent: '#a78bfa' },
+  { id: 'abitudini', label: 'Abitudini', path: '/abitudini', icon: Repeat, accent: '#34d399' },
+  { id: 'fitness', label: 'Fitness', path: '/fitness', icon: Dumbbell, accent: '#a78bfa' },
+  { id: 'scuola', label: 'Scuola', path: '/scuola', icon: GraduationCap, accent: '#38bdf8' },
+  { id: 'apprendimento', label: 'Apprendimento', path: '/apprendimento', icon: BookOpen, accent: '#fb923c' },
+  { id: 'progetti', label: 'Progetti', path: '/progetti', icon: FolderKanban, accent: '#f472b6' },
+  { id: 'ai', label: 'AI Analyst', path: '/ai-analyst', icon: BrainCircuit, accent: '#a78bfa' },
 ];

@@ -1,27 +1,43 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Plus, Trash2, Upload } from 'lucide-react';
+import {
+  Download,
+  Dumbbell,
+  Flame,
+  Pencil,
+  Plus,
+  Target,
+  Trash2,
+  Upload,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { db } from '../../db';
 import type { TrainingSession, WorkoutKind } from '../../db/nuovi-tipi';
+import { getSetting, setSetting } from '../../db/settings';
 import { createId } from '../../lib/id';
 import { formatShortDate, toISODate } from '../../lib/date';
 import { workoutStreak } from '../../lib/stats';
-import { AnimatedNumber, ProgressRing } from '../../components/ui/ProgressRing';
+import { currentWeekDates } from '../../lib/habits';
+import { MiniBars } from '../../components/ui/Charts';
+import { IconBadge } from '../../components/ui/IconBadge';
 import { cn } from '../../lib/cn';
 
 const KINDS: WorkoutKind[] = ['Palestra', 'Corsa', 'Calisthenics', 'Casa', 'Bici', 'Altro'];
+const DIFFICULTIES: { value: 'easy' | 'medium' | 'hard'; label: string }[] = [
+  { value: 'easy', label: 'Facile' },
+  { value: 'medium', label: 'Media' },
+  { value: 'hard', label: 'Difficile' },
+];
+const VIOLET = '#a78bfa';
+const GREEN = '#34d399';
 
-function monthMatrix(year: number, month: number): (string | null)[] {
-  const first = new Date(year, month, 1);
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const offset = (first.getDay() + 6) % 7; // lunedì = 0
-  const cells: (string | null)[] = Array.from({ length: offset }, () => null);
-  for (let d = 1; d <= daysInMonth; d += 1) {
-    cells.push(toISODate(new Date(year, month, d)));
-  }
-  while (cells.length % 7 !== 0) cells.push(null);
-  return cells;
+interface FitnessGoals {
+  workoutsPerWeek: number;
+  minutesPerWeek: number;
 }
+
+const DEFAULT_GOALS: FitnessGoals = { workoutsPerWeek: 4, minutesPerWeek: 150 };
 
 function parseCsv(text: string): Omit<TrainingSession, 'id' | 'createdAt'>[] {
   const rows = text
@@ -42,53 +58,127 @@ function parseCsv(text: string): Omit<TrainingSession, 'id' | 'createdAt'>[] {
   return result;
 }
 
+interface SessionDraft {
+  id?: string;
+  kind: WorkoutKind;
+  duration: string;
+  date: string;
+  difficulty: '' | 'easy' | 'medium' | 'hard';
+  kcal: string;
+  notes: string;
+}
+
+function difficultyLabel(value?: string): string {
+  return DIFFICULTIES.find((d) => d.value === value)?.label ?? '—';
+}
+
+function GoalBar({ label, value, target, unit, color }: { label: string; value: number; target: number; unit: string; color: string }) {
+  const percent = target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 0;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-sm text-white">{label}</span>
+        <span className="text-xs font-semibold text-muted">
+          {value} / {target} {unit}
+        </span>
+      </div>
+      <div className="progress-track mt-2">
+        <div
+          className="progress-fill"
+          style={{ width: `${percent}%`, background: color, boxShadow: `0 0 12px ${color}99` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function SummaryTile({ icon, color, label, value }: { icon: LucideIcon; color: string; label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-white/[0.04] p-3">
+      <IconBadge icon={icon} color={color} size="sm" />
+      <p className="num mt-2 text-[22px] leading-none text-white">{value}</p>
+      <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-muted">{label}</p>
+    </div>
+  );
+}
+
 export function FitnessPage() {
   const today = useMemo(() => new Date(), []);
   const todayIso = toISODate(today);
   const sessions = useLiveQuery(() => db.sessions.toArray(), []) ?? [];
-  const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
-  const [showForm, setShowForm] = useState(false);
-  const [kind, setKind] = useState<WorkoutKind>('Palestra');
-  const [duration, setDuration] = useState('60');
-  const [date, setDate] = useState(todayIso);
+  const savedGoals = useLiveQuery(() => getSetting<FitnessGoals>('fitness.goals'), []);
+  const goals: FitnessGoals =
+    savedGoals && typeof savedGoals === 'object'
+      ? { ...DEFAULT_GOALS, ...savedGoals }
+      : DEFAULT_GOALS;
+
+  const [draft, setDraft] = useState<SessionDraft | null>(null);
+  const [editingGoals, setEditingGoals] = useState(false);
+  const [goalDraft, setGoalDraft] = useState<FitnessGoals>(goals);
   const [message, setMessage] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const trainedDates = new Set(sessions.map((s) => s.date));
   const streak = workoutStreak(sessions, today);
-  const trainedToday = trainedDates.has(todayIso);
-  const cells = monthMatrix(cursor.getFullYear(), cursor.getMonth());
+  const todaySessions = sessions.filter((s) => s.date === todayIso);
+  const minutesToday = todaySessions.reduce((sum, s) => sum + s.durationMin, 0);
+  const kcalToday = todaySessions.reduce((sum, s) => sum + (typeof s.kcal === 'number' ? s.kcal : 0), 0);
+  const hasKcal = todaySessions.some((s) => typeof s.kcal === 'number');
+  const difficultyToday = todaySessions.find((s) => s.difficulty)?.difficulty;
 
-  // Costanza: giorni allenati nel mese corrente fino a oggi.
-  const monthPrefix = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-  const monthDaysTrained = new Set(sessions.filter((s) => s.date.startsWith(monthPrefix)).map((s) => s.date)).size;
-  const monthDaysSoFar = today.getDate();
-  const consistency = monthDaysSoFar > 0 ? Math.min(100, Math.round((monthDaysTrained / monthDaysSoFar) * 100)) : 0;
-
-  // Barre: ultimi 10 giorni (minuti di allenamento).
-  const last10 = Array.from({ length: 10 }, (_, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (9 - i));
-    const iso = toISODate(d);
-    const min = sessions.filter((s) => s.date === iso).reduce((sum, s) => sum + s.durationMin, 0);
-    return { iso, min };
+  const week = currentWeekDates(today);
+  const weekMinutes = week.map((date, i) => {
+    const minutes = sessions.filter((s) => s.date === date).reduce((sum, s) => sum + s.durationMin, 0);
+    return { label: ['L', 'M', 'M', 'G', 'V', 'S', 'D'][i] ?? '', value: minutes, highlight: date === todayIso };
   });
-  const maxMin = Math.max(60, ...last10.map((d) => d.min));
+  const totalWeekMinutes = weekMinutes.reduce((sum, d) => sum + d.value, 0);
+  const workoutsThisWeek = new Set(sessions.filter((s) => week.includes(s.date)).map((s) => s.date)).size;
 
-  const recent = [...sessions].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
+  const recent = [...sessions]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 12);
 
-  const addSession = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const durationMin = Number(duration);
-    if (!Number.isFinite(durationMin) || durationMin <= 0 || !date) return;
-    await db.sessions.put({
-      id: createId(),
-      date,
-      kind,
-      durationMin: Math.round(durationMin),
-      createdAt: new Date().toISOString(),
+  const startNew = () =>
+    setDraft({ kind: 'Palestra', duration: '60', date: todayIso, difficulty: 'medium', kcal: '', notes: '' });
+
+  const startEdit = (s: TrainingSession) =>
+    setDraft({
+      id: s.id,
+      kind: s.kind,
+      duration: String(s.durationMin),
+      date: s.date,
+      difficulty: s.difficulty ?? '',
+      kcal: typeof s.kcal === 'number' ? String(s.kcal) : '',
+      notes: s.notes ?? '',
     });
-    setShowForm(false);
-    setMessage('');
+
+  const saveDraft = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft) return;
+    const durationMin = Number(draft.duration);
+    if (!Number.isFinite(durationMin) || durationMin <= 0 || !draft.date) return;
+    const kcal = draft.kcal.trim() === '' ? undefined : Number(draft.kcal);
+    const existing = draft.id ? sessions.find((s) => s.id === draft.id) : undefined;
+    const session: TrainingSession = {
+      id: existing?.id ?? createId(),
+      date: draft.date,
+      kind: draft.kind,
+      durationMin: Math.round(durationMin),
+      difficulty: draft.difficulty || undefined,
+      kcal: kcal !== undefined && Number.isFinite(kcal) && kcal >= 0 ? Math.round(kcal) : undefined,
+      notes: draft.notes.trim() || undefined,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+    await db.sessions.put(session);
+    setDraft(null);
+  };
+
+  const saveGoals = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await setSetting('fitness.goals', {
+      workoutsPerWeek: Math.max(1, Math.round(goalDraft.workoutsPerWeek)),
+      minutesPerWeek: Math.max(10, Math.round(goalDraft.minutesPerWeek)),
+    });
+    setEditingGoals(false);
   };
 
   const exportCsv = () => {
@@ -121,139 +211,227 @@ export function FitnessPage() {
   };
 
   return (
-    <div className="animate-rise">
-      <header className="text-center">
-        <p className="label text-cyan-300">FITNESS</p>
-        <h1 className="serif mt-1 text-[64px] leading-none text-white md:text-[96px]">
-          <AnimatedNumber value={streak} />
-        </h1>
-        <p className="mt-1 text-[17px] text-white/80">{streak === 1 ? 'giorno di fila' : 'giorni di fila'}</p>
+    <div className="animate-rise space-y-5 md:space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="label brand-text">Fitness</p>
+          <h1 className="num mt-1 text-[28px] leading-none text-white md:text-[34px]">Allenamento</h1>
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted">
+            <Flame className="h-4 w-4 text-orange-400" fill="currentColor" strokeWidth={1.5} aria-hidden="true" />
+            {streak} {streak === 1 ? 'giorno' : 'giorni'} di fila
+          </p>
+        </div>
+        <button type="button" onClick={startNew} className="btn-primary">
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Inizia allenamento
+        </button>
       </header>
 
-      <div className="mt-6 grid grid-cols-1 gap-5 md:mt-8 md:grid-cols-3 md:gap-6">
-        {/* CALENDARIO MENSILE */}
-        <section className="glass flex flex-col p-5 md:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">Questa settimana</h2>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}
-                aria-label="Mese precedente"
-                className="rounded-full p-1.5 text-muted hover:bg-white/10 hover:text-white"
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.2fr_1fr] lg:gap-6">
+        <div className="space-y-5 md:space-y-6">
+          {/* ALLENAMENTO DI OGGI */}
+          <section className="card p-4 md:p-6" aria-label="Allenamento di oggi">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <IconBadge icon={Dumbbell} color={VIOLET} size="lg" />
+                <div>
+                  <p className="label">Allenamento di oggi</p>
+                  <p className="num mt-1 text-[32px] leading-none text-white">
+                    {minutesToday > 0 ? `${minutesToday} min` : '—'}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={cn(
+                  'rounded-full px-3 py-1 text-xs font-semibold',
+                  minutesToday > 0 ? 'bg-emerald-400/15 text-emerald-300' : 'bg-white/[0.06] text-muted',
+                )}
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <span className="w-28 text-center text-xs font-medium capitalize text-white">
-                {new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' }).format(cursor)}
+                {minutesToday > 0 ? 'Completato' : 'Da fare'}
               </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2.5">
+              <SummaryTile icon={Flame} color="#fb923c" label="Kcal" value={hasKcal ? String(kcalToday) : '—'} />
+              <SummaryTile icon={Dumbbell} color={VIOLET} label="Durata" value={minutesToday > 0 ? `${minutesToday} min` : '—'} />
+              <SummaryTile icon={Target} color={GREEN} label="Difficoltà" value={difficultyLabel(difficultyToday)} />
+            </div>
+
+            {todaySessions.length > 0 && (
+              <ul className="mt-4 space-y-2">
+                {todaySessions.map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-2 rounded-2xl bg-white/[0.04] px-3.5 py-2.5 text-sm">
+                    <span className="text-white">
+                      {s.kind} <span className="text-muted">· {s.durationMin} min</span>
+                    </span>
+                    {s.notes && <span className="truncate text-xs text-muted">{s.notes}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* GRAFICO SETTIMANALE */}
+          <section className="card p-4 md:p-6" aria-label="Grafico settimanale">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[17px] font-bold text-white md:text-lg">Questa settimana</h2>
+              <span className="text-xs font-medium text-muted">{totalWeekMinutes} min totali</span>
+            </div>
+            <div className="mt-4">
+              <MiniBars values={weekMinutes} max={60} color={VIOLET} ariaLabel="Minuti di allenamento di questa settimana" />
+            </div>
+            <p className="mt-2 text-[11px] text-muted">Minuti di allenamento per giorno (Lun-Dom).</p>
+          </section>
+
+          {/* ELENCO ALLENAMENTI */}
+          <section className="card p-4 md:p-6" aria-label="Ultimi allenamenti">
+            <h2 className="text-[17px] font-bold text-white md:text-lg">Ultimi allenamenti</h2>
+            <ul className="mt-3 space-y-2">
+              {recent.length === 0 && (
+                <li className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-muted">
+                  Nessun allenamento registrato. Tocca «Inizia allenamento» per aggiungere il primo.
+                </li>
+              )}
+              {recent.map((s) => (
+                <li key={s.id} className="group flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3.5 py-3">
+                  <IconBadge icon={Dumbbell} color={VIOLET} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-white">
+                      {s.kind} <span className="font-normal text-muted">· {s.durationMin} min</span>
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      {formatShortDate(s.date)}
+                      {s.difficulty ? ` · ${difficultyLabel(s.difficulty)}` : ''}
+                      {typeof s.kcal === 'number' ? ` · ${s.kcal} kcal` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => startEdit(s)}
+                    aria-label={`Modifica allenamento ${s.kind} del ${s.date}`}
+                    className="rounded-full p-2 text-muted transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void db.sessions.delete(s.id)}
+                    aria-label={`Elimina allenamento ${s.kind} del ${s.date}`}
+                    className="rounded-full p-2 text-muted transition-colors hover:bg-white/10 hover:text-rose-300"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <div className="space-y-5 md:space-y-6">
+          {/* OBIETTIVI */}
+          <section className="card p-4 md:p-6" aria-label="Obiettivi fitness">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[17px] font-bold text-white md:text-lg">Obiettivi</h2>
               <button
                 type="button"
-                onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}
-                aria-label="Mese successivo"
-                className="rounded-full p-1.5 text-muted hover:bg-white/10 hover:text-white"
+                onClick={() => {
+                  setGoalDraft(goals);
+                  setEditingGoals((v) => !v);
+                }}
+                className="text-xs font-semibold brand-text"
               >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                {editingGoals ? 'Chiudi' : 'Modifica'}
               </button>
             </div>
-          </div>
-          <div className="mt-4 grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-muted">
-            {['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, i) => (
-              <span key={i}>{d}</span>
-            ))}
-          </div>
-          <div className="mt-2 grid grid-cols-7 gap-1.5">
-            {cells.map((iso, i) => {
-              if (!iso) return <span key={`empty-${i}`} />;
-              const trained = trainedDates.has(iso);
-              const isToday = iso === todayIso;
-              return (
-                <span
-                  key={iso}
-                  title={trained ? `Allenato il ${formatShortDate(iso)}` : formatShortDate(iso)}
-                  className={cn(
-                    'flex aspect-square items-center justify-center rounded-xl text-xs font-medium transition-all',
-                    trained
-                      ? 'bg-gradient-to-br from-cyan-400/90 to-violet-500/90 text-white shadow-glow-cyan'
-                      : 'bg-white/[0.04] text-muted',
-                    isToday && !trained && 'ring-1 ring-cyan-300/60 text-white',
-                    isToday && trained && 'ring-2 ring-white/70',
-                  )}
-                >
-                  {Number(iso.slice(8, 10))}
-                </span>
-              );
-            })}
-          </div>
-          <p className="mt-4 text-xs text-muted">
-            {monthDaysTrained} giorni allenati questo mese
-          </p>
-        </section>
 
-        {/* COSTANZA */}
-        <section className="glass flex flex-col items-center p-5 md:p-6">
-          <ProgressRing percent={consistency} size={190} stroke={14} from="#22d3ee" to="#a855f7" label="Costanza del mese">
-            <span className="serif text-4xl text-white">{consistency}%</span>
-            <span className="label mt-1">Costanza</span>
-          </ProgressRing>
-          <div className="mt-8 flex h-28 w-full items-end justify-center gap-2.5">
-            {last10.map((d) => (
-              <div key={d.iso} className="flex h-full w-5 flex-col justify-end" title={`${d.iso}: ${d.min} min`}>
-                <div
-                  className="rounded-t-md bg-gradient-to-t from-violet-600 to-fuchsia-400 transition-all duration-700"
-                  style={{ height: `${Math.max(4, (d.min / maxMin) * 100)}%`, opacity: d.min > 0 ? 1 : 0.25 }}
-                />
-              </div>
-            ))}
-          </div>
-          <p className="mt-2 text-[11px] text-muted">Minuti di allenamento · ultimi 10 giorni</p>
-        </section>
-
-        {/* ULTIMI ALLENAMENTI */}
-        <section className="glass flex flex-col p-5 md:p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-300">Ultimi allenamenti</h2>
-          <ul className="mt-4 flex-1 space-y-2">
-            {recent.length === 0 && (
-              <li className="py-8 text-center text-sm text-muted">Nessun allenamento registrato.</li>
-            )}
-            {recent.map((s) => (
-              <li key={s.id} className="group flex items-center justify-between rounded-2xl bg-white/[0.04] px-4 py-3">
-                <span className="text-[15px] text-white">
-                  {s.kind} <span className="text-muted">·</span> {s.durationMin} min{' '}
-                  <span className="text-muted">·</span> <span className="text-muted">{formatShortDate(s.date)}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => db.sessions.delete(s.id)}
-                  aria-label={`Elimina allenamento ${s.kind} del ${s.date}`}
-                  className="p-2 text-muted/40 transition-colors hover:text-rose-300 md:opacity-0 md:group-hover:opacity-100"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+            {editingGoals ? (
+              <form onSubmit={saveGoals} className="mt-4 space-y-3">
+                <label className="flex flex-col gap-1.5 text-xs text-muted">
+                  Allenamenti a settimana
+                  <input
+                    className="field"
+                    type="number"
+                    min={1}
+                    max={7}
+                    value={goalDraft.workoutsPerWeek}
+                    onChange={(e) => setGoalDraft({ ...goalDraft, workoutsPerWeek: Number(e.target.value) })}
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs text-muted">
+                  Minuti a settimana
+                  <input
+                    className="field"
+                    type="number"
+                    min={10}
+                    step={10}
+                    value={goalDraft.minutesPerWeek}
+                    onChange={(e) => setGoalDraft({ ...goalDraft, minutesPerWeek: Number(e.target.value) })}
+                  />
+                </label>
+                <button type="submit" className="btn-primary w-full">
+                  Salva obiettivi
                 </button>
-              </li>
-            ))}
-          </ul>
+              </form>
+            ) : (
+              <div className="mt-4 space-y-4">
+                <GoalBar label="Allenamenti" value={workoutsThisWeek} target={goals.workoutsPerWeek} unit="giorni" color={VIOLET} />
+                <GoalBar label="Minuti di allenamento" value={totalWeekMinutes} target={goals.minutesPerWeek} unit="min" color={GREEN} />
+                <GoalBar label="Serie di giorni" value={streak} target={7} unit="giorni" color="#fb923c" />
+              </div>
+            )}
+          </section>
 
-          <div className="mt-4 flex justify-center">
-            <button
-              type="button"
-              className="btn-primary w-full md:w-auto"
-              onClick={() => {
-                setShowForm((v) => !v);
-                setDate(todayIso);
-              }}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {trainedToday ? 'Altro allenamento oggi' : 'Allenato oggi'}
-            </button>
-          </div>
+          {/* CSV */}
+          <section className="card p-4 md:p-6" aria-label="Import e export CSV">
+            <h2 className="text-[17px] font-bold text-white md:text-lg">Import / Export CSV</h2>
+            <p className="mt-1 text-xs text-muted">
+              Formato: <code className="brand-text">data;tipo;durata_min</code> (es. 2027-01-05;Palestra;60).
+            </p>
+            {message && <p className="mt-2 text-xs brand-text">{message}</p>}
+            <div className="mt-3 flex gap-2">
+              <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={importCsv} />
+              <button type="button" className="btn-ghost flex-1" onClick={() => fileRef.current?.click()}>
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                Importa CSV
+              </button>
+              <button type="button" className="btn-ghost flex-1" onClick={exportCsv} disabled={sessions.length === 0}>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Esporta CSV
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
 
-          {showForm && (
-            <form onSubmit={addSession} className="mt-4 animate-rise space-y-2.5 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-              <div className="grid grid-cols-2 gap-2.5">
-                <label className="flex flex-col gap-1 text-[11px] text-muted">
+      {draft && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm md:items-center md:p-6"
+          role="presentation"
+          onClick={() => setDraft(null)}
+        >
+          <div
+            className="card animate-rise max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 md:rounded-3xl md:p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-label={draft.id ? 'Modifica allenamento' : 'Nuovo allenamento'}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-lg font-bold text-white">{draft.id ? 'Modifica allenamento' : 'Nuovo allenamento'}</h2>
+              <button
+                type="button"
+                onClick={() => setDraft(null)}
+                aria-label="Chiudi"
+                className="rounded-full p-2 text-muted hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <form onSubmit={saveDraft} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1.5 text-xs text-muted">
                   Tipo
-                  <select className="field" value={kind} onChange={(e) => setKind(e.target.value as WorkoutKind)}>
+                  <select className="field" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as WorkoutKind })}>
                     {KINDS.map((k) => (
                       <option key={k} value={k}>
                         {k}
@@ -261,54 +439,68 @@ export function FitnessPage() {
                     ))}
                   </select>
                 </label>
-                <label className="flex flex-col gap-1 text-[11px] text-muted">
+                <label className="flex flex-col gap-1.5 text-xs text-muted">
                   Durata (min)
                   <input
                     className="field"
                     type="number"
                     min={1}
-                    value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
+                    value={draft.duration}
+                    onChange={(e) => setDraft({ ...draft, duration: e.target.value })}
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs text-muted">
+                  Data
+                  <input className="field" type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs text-muted">
+                  Difficoltà
+                  <select
+                    className="field"
+                    value={draft.difficulty}
+                    onChange={(e) => setDraft({ ...draft, difficulty: e.target.value as SessionDraft['difficulty'] })}
+                  >
+                    <option value="">Non indicata</option>
+                    {DIFFICULTIES.map((d) => (
+                      <option key={d.value} value={d.value}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="col-span-2 flex flex-col gap-1.5 text-xs text-muted">
+                  Kcal (facoltative, solo se le conosci)
+                  <input
+                    className="field"
+                    type="number"
+                    min={0}
+                    placeholder="Es. 350"
+                    value={draft.kcal}
+                    onChange={(e) => setDraft({ ...draft, kcal: e.target.value })}
+                  />
+                </label>
+                <label className="col-span-2 flex flex-col gap-1.5 text-xs text-muted">
+                  Note (facoltative)
+                  <input
+                    className="field"
+                    placeholder="Es. gambe e addome"
+                    value={draft.notes}
+                    onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                   />
                 </label>
               </div>
-              <label className="flex flex-col gap-1 text-[11px] text-muted">
-                Data
-                <input className="field" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-              </label>
-              <div className="flex gap-2">
+              <div className="flex gap-2 pt-2">
                 <button type="submit" className="btn-primary flex-1">
-                  Salva
+                  Salva allenamento
                 </button>
-                <button type="button" className="btn-ghost" onClick={() => setShowForm(false)}>
+                <button type="button" onClick={() => setDraft(null)} className="btn-ghost">
                   Annulla
                 </button>
               </div>
             </form>
-          )}
-        </section>
-      </div>
-
-      <section className="glass mt-5 flex flex-col items-start justify-between gap-4 p-5 md:mt-6 md:flex-row md:items-center">
-        <div>
-          <h2 className="text-sm font-semibold text-white">Import / Export CSV</h2>
-          <p className="mt-1 text-xs text-muted">
-            Formato: <code className="text-cyan-300">data;tipo;durata_min</code> (es. 2027-01-05;Palestra;60). Utile per portare dati da Symmetry o altro.
-          </p>
-          {message && <p className="mt-2 text-xs text-cyan-300">{message}</p>}
+          </div>
         </div>
-        <div className="flex w-full shrink-0 gap-2 md:w-auto">
-          <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={importCsv} />
-          <button type="button" className="btn-ghost flex-1 md:flex-none" onClick={() => fileRef.current?.click()}>
-            <Upload className="h-4 w-4" aria-hidden="true" />
-            Importa CSV
-          </button>
-          <button type="button" className="btn-ghost flex-1 md:flex-none" onClick={exportCsv} disabled={sessions.length === 0}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Esporta CSV
-          </button>
-        </div>
-      </section>
+      )}
     </div>
   );
 }

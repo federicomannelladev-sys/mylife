@@ -43,6 +43,8 @@ export interface Exam {
   title: string;
   period: SchoolPeriod;
   dueDate: ISODate;
+  /** Orario dell'evento (facoltativo, HH:MM). */
+  time?: string;
   createdAt: Timestamp;
 }
 
@@ -54,6 +56,21 @@ export interface TrainingSession {
   date: ISODate;
   kind: WorkoutKind;
   durationMin: number;
+  /** Difficoltà percepita (facoltativa). */
+  difficulty?: 'easy' | 'medium' | 'hard';
+  /** Calorie bruciate, solo se inserite a mano (facoltative). */
+  kcal?: number;
+  /** Note facoltative. */
+  notes?: string;
+  createdAt: Timestamp;
+}
+
+/** Sessione di studio registrata (timer o inserimento manuale). */
+export interface StudySession {
+  id: string;
+  date: ISODate;
+  subjectId?: string;
+  minutes: number;
   createdAt: Timestamp;
 }
 
@@ -67,6 +84,13 @@ export interface Target {
   updatedAt: Timestamp;
 }
 
+/** Passo o attività di un progetto. */
+export interface ProjectStep {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
 /** Progetto con avanzamento, scadenza e collegamento opzionale a un obiettivo. */
 export interface Plan {
   id: string;
@@ -76,6 +100,10 @@ export interface Plan {
   goalId?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+  /** Immagine di copertina (URL) facoltativa. */
+  image?: string;
+  /** Passi del progetto: se ci sono, l'avanzamento si calcola da questi. */
+  steps?: ProjectStep[];
 }
 
 /** Voce di diario: una al giorno. */
