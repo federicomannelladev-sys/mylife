@@ -23,15 +23,115 @@ export type SchoolQuickResult =
   | { ok: true; result: QuickExam | QuickGrade; message: string }
   | { ok: false; message: string };
 
-function nextOccurrence(day: number, today: Date): string {
-  const safeDay = Math.max(1, Math.min(31, day));
-  const thisMonth = new Date(today.getFullYear(), today.getMonth(), safeDay);
-  // Se il giorno di questo mese esiste ed è almeno oggi, usa questo mese.
-  const validThisMonth = thisMonth.getMonth() === today.getMonth() % 12 || thisMonth.getDate() === safeDay;
+const MONTHS: Record<string, number> = {
+  gennaio: 0,
+  febbraio: 1,
+  marzo: 2,
+  aprile: 3,
+  maggio: 4,
+  giugno: 5,
+  luglio: 6,
+  agosto: 7,
+  settembre: 8,
+  ottobre: 9,
+  novembre: 10,
+  dicembre: 11,
+};
+
+const WEEKDAYS: Record<string, number> = {
+  lunedi: 0,
+  martedi: 1,
+  mercoledi: 2,
+  giovedi: 3,
+  venerdi: 4,
+  sabato: 5,
+  domenica: 6,
+};
+
+function makeDate(year: number, month: number, day: number): Date | null {
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+  const date = new Date(year, month, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) return null;
+  return date;
+}
+
+/** Prossima occorrenza del giorno del mese: questo mese se non è passato, altrimenti uno dei mesi successivi. */
+function nextOccurrence(day: number, today: Date): string | null {
+  if (!Number.isFinite(day) || day < 1 || day > 31) return null;
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (validThisMonth && thisMonth.getTime() >= todayStart.getTime()) return toISODate(thisMonth);
-  const next = new Date(today.getFullYear(), today.getMonth() + 1, safeDay);
-  return toISODate(next);
+  for (let offset = 0; offset < 12; offset += 1) {
+    const candidate = makeDate(today.getFullYear(), today.getMonth() + offset, day);
+    if (candidate && candidate.getTime() >= todayStart.getTime()) return toISODate(candidate);
+  }
+  return null;
+}
+
+/** Anno corrente se la data non è passata, altrimenti l'anno prossimo. */
+function resolveYear(day: number, month: number, today: Date): string | null {
+  if (!Number.isFinite(day) || !Number.isFinite(month) || month < 0 || month > 11) return null;
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const thisYear = makeDate(today.getFullYear(), month, day);
+  if (thisYear && thisYear.getTime() >= todayStart.getTime()) return toISODate(thisYear);
+  const nextYear = makeDate(today.getFullYear() + 1, month, day);
+  return nextYear ? toISODate(nextYear) : null;
+}
+
+/**
+ * Legge la data di scadenza dalla frase. Restituisce null se la frase non contiene una data.
+ * Capisce: «7 gennaio», «entro il 7», «domani», «dopodomani», «oggi», «lunedì prossimo»,
+ * «il 12/1», «il 12-01-2027».
+ */
+function parseDueDate(text: string, today: Date): string | null {
+  const lower = text.toLowerCase();
+  const normalized = lower.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  // Data completa: 12/01/2027, 12-01-2027, 12.01.2027.
+  const full = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/.exec(lower);
+  if (full) {
+    const rawYear = Number(full[3]!);
+    const year = full[3]!.length === 2 ? 2000 + rawYear : rawYear;
+    const date = makeDate(year, Number(full[2]!) - 1, Number(full[1]!));
+    return date ? toISODate(date) : null;
+  }
+
+  // Giorno e mese numerici senza anno: 12/1, 12-1.
+  const short = /\b(\d{1,2})[\/-](\d{1,2})\b/.exec(lower);
+  if (short) {
+    return resolveYear(Number(short[1]!), Number(short[2]!) - 1, today);
+  }
+
+  // Giorno con mese scritto: 7 gennaio.
+  const monthMatch = /\b(\d{1,2})\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/.exec(lower);
+  if (monthMatch) {
+    return resolveYear(Number(monthMatch[1]), MONTHS[monthMatch[2]!]!, today);
+  }
+
+  // Parole relative.
+  if (/\bdopodomani\b/.test(normalized)) {
+    return toISODate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 2));
+  }
+  if (/\bdomani\b/.test(normalized)) {
+    return toISODate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
+  }
+  if (/\boggi\b/.test(normalized)) {
+    return toISODate(today);
+  }
+
+  // Giorno della settimana prossimo: lunedì prossimo, ecc.
+  const weekdayMatch = /\b(lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)\s+prossim[oa]\b/.exec(normalized);
+  if (weekdayMatch) {
+    const current = (today.getDay() + 6) % 7;
+    const delta = (WEEKDAYS[weekdayMatch[1]!]! - current + 7) % 7 || 7;
+    return toISODate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + delta));
+  }
+
+  // Solo giorno del mese: «entro il 7», «il 7».
+  const dayMatch = /\bentro\s+(?:il\s+)?(\d{1,2})\b/.exec(lower) ?? /\bil\s+(\d{1,2})\b/.exec(lower);
+  if (dayMatch) {
+    return nextOccurrence(Number(dayMatch[1]), today);
+  }
+
+  return null;
 }
 
 /** Trova la materia nominata nella frase (confronto senza maiuscole). */
@@ -63,16 +163,18 @@ export function parseSchoolQuickAdd(input: string, subjects: Subject[], today: D
   if (subjects.length === 0) return { ok: false, message: 'Aggiungi prima una materia.' };
 
   const subject = findSubject(text, subjects);
-  const dueMatch = /\bentro\s+(?:il\s+)?(\d{1,2})\b/i.exec(text);
+  const parsedDate = parseDueDate(text, today);
   const examWord = /\b(verifica|interrogazione|compito|orale)\b/i.exec(text);
+  const trailingNumber = /\d+(?:[.,]\d+)?\s*$/.test(text);
+  const isExam =
+    Boolean(examWord) &&
+    (parsedDate !== null ||
+      /\bentro\b/i.test(text) ||
+      (!trailingNumber && examWord![1]!.toLowerCase() !== 'orale'));
 
-  if (dueMatch || (examWord && !/\d+(?:[.,]\d+)?\s*$/.test(text) && /\bentro\b/i.test(text))) {
+  if (isExam) {
     if (!subject) return { ok: false, message: 'Materia non trovata: scrivi il nome di una materia che hai già aggiunto.' };
-    const day = dueMatch ? Number(dueMatch[1]) : today.getDate();
-    if (!dueMatch || !Number.isFinite(day) || day < 1 || day > 31) {
-      return { ok: false, message: 'Indica il giorno, per esempio «entro il 6».' };
-    }
-    const dueDate = nextOccurrence(day, today);
+    const dueDate = parsedDate ?? toISODate(today);
     const word = examWord?.[1]?.toLowerCase();
     const title = word === 'compito' ? 'Compito' : word === 'interrogazione' || word === 'orale' ? 'Interrogazione' : 'Verifica';
     const message = `${title} di ${subject.name} aggiunta: ${dueDate.slice(8, 10)}/${dueDate.slice(5, 7)}.`;

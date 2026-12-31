@@ -21,7 +21,7 @@ import {
 } from '../../db/nuovi-tipi';
 import { getSetting, setSetting } from '../../db/settings';
 import { createId } from '../../lib/id';
-import { toISODate } from '../../lib/date';
+import { formatLongDate, parseISODate, toISODate } from '../../lib/date';
 import {
   countdownLabel,
   formatMedia,
@@ -88,6 +88,7 @@ export function SchoolPage() {
   const [examPeriod, setExamPeriod] = useState<SchoolPeriod>(() => periodForDate(todayIso));
   const [selectedPeriod, setSelectedPeriod] = useState<SchoolPeriod>(() => periodForDate(todayIso));
   const [openSubjectId, setOpenSubjectId] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState(todayIso);
   const [quickText, setQuickText] = useState('');
   const [quickMessage, setQuickMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -130,9 +131,10 @@ export function SchoolPage() {
     .map((s) => ({ subject: s, avg: averages.get(s.id) ?? null }))
     .filter((item): item is { subject: Subject; avg: number } => item.avg !== null && item.avg < 6);
 
-  const todayExams = exams
-    .filter((e) => e.dueDate === todayIso)
+  const selectedExams = exams
+    .filter((e) => e.dueDate === selectedDay)
     .sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
+  const selectedDateLabel = formatLongDate(parseISODate(selectedDay));
 
   const studyMinutes = studyMinutesOn(study, todayIso);
   const studyGoal = typeof studyGoalSetting === 'number' && studyGoalSetting > 0 ? studyGoalSetting : 240;
@@ -175,6 +177,9 @@ export function SchoolPage() {
       createdAt: new Date().toISOString(),
     };
     await db.exams.put(exam);
+    const examDay = parseISODate(examDate);
+    setCursor(new Date(examDay.getFullYear(), examDay.getMonth(), 1));
+    setSelectedDay(examDate);
     setExamTitle('');
     setExamTime('');
     setShowExamForm(false);
@@ -205,6 +210,9 @@ export function SchoolPage() {
       const exam = quickResultToExam(parsed.result, createId());
       await db.exams.put(exam);
       setSelectedPeriod(exam.period);
+      const examDay = parseISODate(exam.dueDate);
+      setCursor(new Date(examDay.getFullYear(), examDay.getMonth(), 1));
+      setSelectedDay(exam.dueDate);
     }
     setQuickMessage({ ok: true, text: parsed.message });
     setQuickText('');
@@ -596,38 +604,46 @@ export function SchoolPage() {
             {cells.map((iso, i) => {
               if (!iso) return <span key={`empty-${i}`} />;
               const hasExam = examDates.has(iso);
+              const isSelected = iso === selectedDay;
               return (
-                <span
+                <button
                   key={iso}
+                  type="button"
+                  onClick={() => setSelectedDay(iso)}
+                  aria-label={formatLongDate(parseISODate(iso))}
+                  aria-pressed={isSelected}
                   className={cn(
-                    'relative flex aspect-square items-center justify-center rounded-xl text-xs font-medium',
-                    iso === todayIso
-                      ? 'bg-sky-400/20 text-sky-100 ring-1 ring-sky-300/60'
-                      : 'bg-white/[0.04] text-muted',
-                    hasExam && 'bg-violet-400/25 text-white',
+                    'relative flex aspect-square items-center justify-center rounded-xl text-xs font-medium transition-colors',
+                    isSelected
+                      ? 'bg-violet-400/35 text-white ring-2 ring-violet-300'
+                      : iso === todayIso
+                        ? 'bg-sky-400/20 text-sky-100 ring-1 ring-sky-300/60'
+                        : 'bg-white/[0.04] text-muted hover:bg-white/10',
+                    hasExam && !isSelected && 'bg-violet-400/25 text-white',
                   )}
                 >
                   {Number(iso.slice(8, 10))}
                   {hasExam && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-violet-300" aria-hidden="true" />}
-                </span>
+                </button>
               );
             })}
           </div>
           <p className="mt-3 text-[11px] text-muted">Pallino viola: verifica o interrogazione in programma.</p>
         </section>
 
-        <section className="card p-4 md:p-6" aria-label="Eventi di oggi">
+        <section className="card p-4 md:p-6" aria-label="Impegni del giorno">
           <h2 className="flex items-center gap-2 text-[15px] font-bold text-sky-300">
             <CalendarDays className="h-4 w-4" aria-hidden="true" />
-            Eventi di oggi
+            Impegni del giorno
           </h2>
+          <p className="mt-1 text-[11px] capitalize text-muted">{selectedDateLabel}</p>
           <ul className="mt-3 space-y-2">
-            {todayExams.length === 0 && (
+            {selectedExams.length === 0 && (
               <li className="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-muted">
-                Nessun evento oggi. Aggiungi una verifica con data e orario.
+                Nessun impegno per questo giorno.
               </li>
             )}
-            {todayExams.map((exam) => (
+            {selectedExams.map((exam) => (
               <li key={exam.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3.5 py-3">
                 <IconBadge icon={GraduationCap} color={VIOLET} size="sm" />
                 <div className="min-w-0 flex-1">
